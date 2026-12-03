@@ -14,7 +14,7 @@
   <link rel="apple-touch-icon" href="apple-touch-icon.png">
   <link rel="icon" type="image/png" sizes="32x32" href="favicon-32.png">
   <link rel="icon" type="image/svg+xml" href="icon.svg">
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net https://www.gstatic.com https://accounts.google.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com https://accounts.google.com; font-src 'self' https://fonts.gstatic.com data:; img-src 'self' data: blob:; connect-src 'self' https://www.gstatic.com https://cdn.jsdelivr.net https://api.anthropic.com https://*.googleapis.com https://*.firebaseio.com https://*.firebaseapp.com wss://*.firebaseio.com https://accounts.google.com; worker-src 'self' blob: https://cdn.jsdelivr.net; manifest-src 'self'; frame-src https://*.firebaseapp.com https://accounts.google.com; object-src 'none'; base-uri 'none'; form-action 'none'">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net https://www.gstatic.com https://accounts.google.com https://apis.google.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com https://accounts.google.com; font-src 'self' https://fonts.gstatic.com data:; img-src 'self' data: blob:; connect-src 'self' https://www.gstatic.com https://cdn.jsdelivr.net https://api.anthropic.com https://*.googleapis.com https://*.firebaseio.com https://*.firebaseapp.com wss://*.firebaseio.com https://accounts.google.com; worker-src 'self' blob: https://cdn.jsdelivr.net; manifest-src 'self'; frame-src https://*.firebaseapp.com https://accounts.google.com https://apis.google.com; object-src 'none'; base-uri 'none'; form-action 'none'">
   <meta name="referrer" content="no-referrer">
   <title>Minhas Finanças</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -1243,6 +1243,12 @@ html.dark .sub-tab:hover{color:var(--text-muted);background:var(--surface-hover)
 .gd-item{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:8px 2px;border-bottom:1px solid var(--gray-100,#f1f5f9)}
 .gd-item span{display:flex;flex-direction:column;min-width:0}
 .gd-item small{color:var(--text-muted);font-size:11.5px;overflow:hidden;text-overflow:ellipsis}
+.login-google{width:100%;display:flex;align-items:center;justify-content:center;gap:10px;padding:11px;background:#fff;color:#1f2937;border:1.5px solid #dadce0;border-radius:10px;font-size:15px;font-weight:600;cursor:pointer;font-family:var(--font-sans);transition:background .15s,border-color .15s}
+.login-google:hover{background:#f8fafc;border-color:#2563EB}
+.login-google:disabled{opacity:.6;cursor:wait}
+.login-google-obs{text-align:center;font-size:11px;color:var(--gray-400);margin:6px 0 0;font-family:var(--font-sans)}
+.login-ou{display:flex;align-items:center;gap:10px;margin:16px 0 14px;font-size:11px;color:var(--gray-400);font-family:var(--font-sans)}
+.login-ou::before,.login-ou::after{content:'';flex:1;height:1px;background:var(--gray-200)}
 .btn-rosa{background:#ec7fa0;color:#fff;border:none;border-radius:var(--radius-md);padding:8px 14px;font-size:14px;font-weight:700;cursor:pointer;display:flex;align-items:center;gap:5px;font-family:var(--font-sans);transition:all .18s}
 .btn-rosa:not(:disabled):hover{background:#e2698e}
 html.dark .btn-rosa{background:#c95f80}
@@ -2282,6 +2288,13 @@ html.dark .senha-card .senha-ic{background:var(--surface-hover)!important;color:
     </div>
     <!-- Card -->
     <div style="background:var(--color-background-secondary,#111827);border:1.5px solid var(--gray-200);border-radius:20px;padding:24px">
+      <!-- Entrar com Google (também conecta o backup no Google Drive) -->
+      <button id="login-btn-google" type="button" class="login-google" onclick="appLoginGoogle()">
+        <svg width="18" height="18" viewBox="0 0 48 48" aria-hidden="true"><path fill="#FFC107" d="M43.6 20.5H42V20H24v8h11.3C33.7 32.7 29.2 36 24 36c-6.6 0-12-5.4-12-12s5.4-12 12-12c3.1 0 5.8 1.2 7.9 3.1l5.7-5.7C34 6.1 29.3 4 24 4 12.9 4 4 12.9 4 24s8.9 20 20 20 20-8.9 20-20c0-1.3-.1-2.4-.4-3.5z"/><path fill="#FF3D00" d="M6.3 14.7l6.6 4.8C14.7 15.1 19 12 24 12c3.1 0 5.8 1.2 7.9 3.1l5.7-5.7C34 6.1 29.3 4 24 4 16.3 4 9.7 8.3 6.3 14.7z"/><path fill="#4CAF50" d="M24 44c5.2 0 9.9-2 13.4-5.2l-6.2-5.2C29.2 35.1 26.7 36 24 36c-5.2 0-9.6-3.3-11.3-7.9l-6.5 5C9.5 39.6 16.2 44 24 44z"/><path fill="#1976D2" d="M43.6 20.5H42V20H24v8h11.3c-.8 2.2-2.2 4.2-4.1 5.6l6.2 5.2C37 39.2 44 34 44 24c0-1.3-.1-2.4-.4-3.5z"/></svg>
+        <span>Entrar com Google</span>
+      </button>
+      <div class="login-google-obs">Já conecta o backup automático no seu Google Drive.</div>
+      <div class="login-ou"><span>ou entre com e-mail e senha</span></div>
       <!-- Campo: e-mail ou usuário -->
       <div style="margin-bottom:14px">
         <label style="font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.5px;color:var(--gray-400);font-family:var(--font-sans);display:block;margin-bottom:6px">E-mail ou usuário</label>
@@ -2321,7 +2334,7 @@ html.dark .senha-card .senha-ic{background:var(--surface-hover)!important;color:
         <div id="login-recent-avatar" style="width:34px;height:34px;border-radius:50%;background:linear-gradient(135deg,#2563EB,var(--transfer));display:flex;align-items:center;justify-content:center;font-size:14px;font-weight:700;color:#fff;flex-shrink:0"></div>
         <div style="text-align:left;overflow:hidden">
           <div id="login-recent-name" style="font-size:13px;font-weight:600;color:var(--color-text-primary);white-space:nowrap;overflow:hidden;text-overflow:ellipsis"></div>
-          <div style="font-size:11px;color:var(--gray-400)"><svg class="ic sm" aria-hidden="true"><use href="#i-cloud"/></svg> Conta Firebase</div>
+          <div style="font-size:11px;color:var(--gray-400)"><svg class="ic sm" aria-hidden="true"><use href="#i-cloud"/></svg> <span id="login-recent-tipo">Conta Firebase</span></div>
         </div>
         <div style="margin-left:auto;font-size:18px;color:var(--gray-400)">›</div>
       </button>
@@ -2377,7 +2390,8 @@ html.dark #pfp-loading{background:var(--color-background-primary)}
 <script type="module">
 // Carregado sob demanda: sem internet a tela abre do mesmo jeito e o Firebase
 // é carregado de novo quando a conexão voltar (window._fbGarantirSdk).
-let initializeApp, getApps, deleteApp, getFirestore, doc, setDoc, getDoc, getAuth, signInWithEmailAndPassword, createUserWithEmailAndPassword, signOut, onAuthStateChanged, updatePassword, reauthenticateWithCredential, EmailAuthProvider;
+let initializeApp, getApps, deleteApp, getFirestore, doc, setDoc, getDoc, getAuth, signInWithEmailAndPassword, createUserWithEmailAndPassword, signOut, onAuthStateChanged, updatePassword, reauthenticateWithCredential, EmailAuthProvider, GoogleAuthProvider, signInWithPopup, reauthenticateWithPopup;
+const _FB_DRIVE_SCOPE='https://www.googleapis.com/auth/drive.file';
 const _FB_SDK='https://www.gstatic.com/firebasejs/10.12.0/';
 
 // ── Configs dos ambientes ──
@@ -2491,6 +2505,22 @@ function _makeFbApi(instance) {
     signIn:  (e,p) => signInWithEmailAndPassword(auth, e, p),
     signUp:  (e,p) => createUserWithEmailAndPassword(auth, e, p),
     signOut: ()    => signOut(auth),
+    // Entrar com a conta Google: o mesmo clique já autoriza o backup no Google Drive (escopo drive.file)
+    signInGoogle: async (hint) => {
+      const p = new GoogleAuthProvider(); p.addScope(_FB_DRIVE_SCOPE);
+      p.setCustomParameters(hint ? { login_hint: hint } : { prompt: 'select_account' });
+      const r = await signInWithPopup(auth, p);
+      const c = GoogleAuthProvider.credentialFromResult(r);
+      return { user: r.user, token: c && c.accessToken || null };
+    },
+    // Renova a permissão do Drive (o Google dá 1 hora por vez); precisa vir de um clique
+    tokenGoogle: async () => {
+      const u = auth.currentUser; if (!u) throw { code: 'auth/no-current-user' };
+      const p = new GoogleAuthProvider(); p.addScope(_FB_DRIVE_SCOPE); if (u.email) p.setCustomParameters({ login_hint: u.email });
+      const r = await reauthenticateWithPopup(u, p);
+      const c = GoogleAuthProvider.credentialFromResult(r);
+      return c && c.accessToken || null;
+    },
     // troca a senha da conta: confirma a atual (o Firebase exige login recente) e grava a nova
     trocarSenha: async (atual, nova) => {
       const u = auth.currentUser; if (!u || !u.email) throw { code: 'auth/no-current-user' };
@@ -2552,7 +2582,7 @@ async function _fbBoot(){
   try{
     const [mApp,mFs,mAuth]=await Promise.all([import(_FB_SDK+'firebase-app.js'),import(_FB_SDK+'firebase-firestore.js'),import(_FB_SDK+'firebase-auth.js')]);
     ({initializeApp,getApps,deleteApp}=mApp); ({getFirestore,doc,setDoc,getDoc}=mFs);
-    ({getAuth,signInWithEmailAndPassword,createUserWithEmailAndPassword,signOut,onAuthStateChanged,updatePassword,reauthenticateWithCredential,EmailAuthProvider}=mAuth);
+    ({getAuth,signInWithEmailAndPassword,createUserWithEmailAndPassword,signOut,onAuthStateChanged,updatePassword,reauthenticateWithCredential,EmailAuthProvider,GoogleAuthProvider,signInWithPopup,reauthenticateWithPopup}=mAuth);
   }catch(e){ console.info('Firebase: a conexão caiu durante o carregamento; recarregue a página quando a internet estiver estável.',e&&e.message); window._fbSdkErro=true; window._fbSdkPrecisaRecarregar=true; return false; }
   window._fbSdkErro=false;
   _fbInstance=_buildFb(_fbEnv);
@@ -4329,12 +4359,12 @@ function abrirDuplicados(){
 function _bulkDeleteMulti(){
   const ids=new Set([...(A.bulkSel||[])].map(String)); const n=ids.size; if(!n) return;
   const _sel=_allTxsAcrossControles().filter(t=>ids.has(String(t.id)));
+  if(_ccAvisoPagamento(_ccPagsTravados(_sel))) return;
   if(_ccAvisoBloqueio(_ccBloqueio(_sel))) return;
   const _extra=_ccParesExtras(_sel); _extra.forEach(t=>ids.add(String(t.id)));
   const _pags=[..._sel,..._extra].filter(t=>t.type==='transferencia'&&t.faturaPag);
   const fontes=[A,...(A.controles||[]).filter(c=>c.id!==A.controleAtivo).map(c=>A.controlesCache&&A.controlesCache[c.id]).filter(Boolean)];
-  _showConfirm(`Excluir ${n} lançamento${n!==1?'s':''}?`,`Eles serão apagados dos controles de onde vieram.${_pags.length?` ${_pags.length} pagamento${_pags.length!==1?'s':''} de fatura ser${_pags.length!==1?'ão':'á'} estornado${_pags.length!==1?'s':''} (fica no histórico do cartão).`:''}${_extra.length?` ${_extra.length} lançamento${_extra.length!==1?'s':''} ligado${_extra.length!==1?'s':''} (pagamento ↔ linha do extrato) também sa${_extra.length!==1?'em':'i'}.`:''} Esta ação não pode ser desfeita.`,()=>{
-    _ccHistEstornoLote(_pags);
+  _showConfirm(`Excluir ${n} lançamento${n!==1?'s':''}?`,`Eles serão apagados dos controles de onde vieram.${_pags.length?` ${_pags.length} pagamento${_pags.length!==1?'s':''} de fatura ser${_pags.length!==1?'ão':'á'} estornado${_pags.length!==1?'s':''}.`:''}${_extra.length?` ${_extra.length} lançamento${_extra.length!==1?'s':''} ligado${_extra.length!==1?'s':''} (pagamento ↔ linha do extrato) também sa${_extra.length!==1?'em':'i'}.`:''} Esta ação não pode ser desfeita.`,()=>{
     let tot=0, reab=0;
     fontes.forEach(d=>{ if(!Array.isArray(d.txs)) return;
       (d.fixas||[]).forEach(f=>Object.keys(f.pagamentos||{}).forEach(m=>{ if(ids.has(String(f.pagamentos[m]))){ delete f.pagamentos[m]; reab++; } }));
@@ -4347,6 +4377,7 @@ function bulkDelete(){
   const n=A.bulkSel?A.bulkSel.size:0;
   if(!n)return;
   const _sel=A.txs.filter(t=>A.bulkSel.has(t.id));
+  if(_ccAvisoPagamento(_ccPagsTravados(_sel))) return;
   if(_ccAvisoBloqueio(_ccBloqueio(_sel))) return;
   const _extra=_ccParesExtras(_sel);
   const _pags=[..._sel,..._extra].filter(t=>t.type==='transferencia'&&t.faturaPag);
@@ -4363,10 +4394,9 @@ function bulkDelete(){
     :'';
   _showConfirm(
     `Excluir ${n} lançamento${n!==1?'s':''}?`,
-    `${_pags.length?`${_pags.length} pagamento${_pags.length!==1?'s':''} de fatura ser${_pags.length!==1?'ão':'á'} estornado${_pags.length!==1?'s':''} (fica no histórico do cartão). `:''}${_extra.length?`${_extra.length} lançamento${_extra.length!==1?'s':''} ligado${_extra.length!==1?'s':''} (pagamento ↔ linha do extrato) também sa${_extra.length!==1?'em':'i'}. `:''}Esta ação não pode ser desfeita.${fixaWarn}`,
+    `${_pags.length?`${_pags.length} pagamento${_pags.length!==1?'s':''} de fatura ser${_pags.length!==1?'ão':'á'} estornado${_pags.length!==1?'s':''}. `:''}${_extra.length?`${_extra.length} lançamento${_extra.length!==1?'s':''} ligado${_extra.length!==1?'s':''} (pagamento ↔ linha do extrato) também sa${_extra.length!==1?'em':'i'}. `:''}Esta ação não pode ser desfeita.${fixaWarn}`,
     ()=>{
-      _ccHistEstornoLote(_pags);
-      if(_extra.length) _ccTiraDeTodos(new Set(_extra.map(t=>String(t.id))));
+        if(_extra.length) _ccTiraDeTodos(new Set(_extra.map(t=>String(t.id))));
       let fixasReativadas=0;
       A.bulkSel.forEach(id=>{
         A.fixas.forEach(f=>{
@@ -5945,11 +5975,9 @@ function ccExcluirTudo(cardId){
 // Pagamento de fatura (transferência banco → cartão): excluir direto da tela Cartões.
 // Pode estar gravado em outro controle (conta compartilhada), por isso procura em todos.
 function _ccPagEditar(id,e){ if(e) e.stopPropagation(); if(A.txs.some(x=>x.id===id)) editTx(id); else toast('Este pagamento está em outro controle. Abra esse controle para editar, ou use a lixeira para excluir.','var(--amber)',5000); }
-// ── Histórico de pagamentos do cartão ──
-// Pagamentos ativos = transferências banco → cartão (faturaPag). Ao estornar, a transferência sai
-// (a fatura volta a ficar em aberto e o valor volta ao banco) e fica um registro aqui, em A.params._ccPagHist.
-function _ccHistLista(){ const p=A.params&&A.params._ccPagHist; return p&&Array.isArray(p.lista)?p.lista:[]; }
-function _ccHistAdd(reg){ if(!A.params||typeof A.params!=='object') A.params={}; if(!A.params._ccPagHist||!Array.isArray(A.params._ccPagHist.lista)) A.params._ccPagHist={lista:[]}; A.params._ccPagHist.lista.push(reg); }
+// ── Pagamentos do cartão ──
+// Pagamentos = transferências banco → cartão (faturaPag). Ao estornar, o pagamento e a linha ligada do
+// extrato saem (a fatura volta a ficar em aberto e o valor volta ao banco). Estornos não ficam registrados.
 function _ccFatNome(mes){ return mes&&/^\d{4}-\d{2}$/.test(mes)?MNLONG[mes.slice(5,7)].toLowerCase()+'/'+mes.slice(0,4):'—'; }
 function _ccPagsDoCartao(cardId){
   const vistos=new Set();
@@ -5962,10 +5990,9 @@ function _ccPagEstornar(id,e){
   const pares=_ccPagPar(t);
   const parTxt=pares.length?`<br><br>A linha ligada no extrato de ${H(de)} também sai: <strong>${H(pares[0].desc)}</strong> (${D(pares[0].date)} · ${R(pares[0].val)}).`:'';
   _showConfirm('Estornar pagamento da fatura?',
-    `<strong>${H(t.desc)}</strong><br>${D(t.date)} · ${R(t.val)} · de ${H(de)}<br>A fatura de ${_ccFatNome(t.faturaPag)} volta a ficar em aberto, o valor volta para o saldo de ${H(de)} e as compras dessa fatura passam a poder ser excluídas. O estorno fica registrado no histórico de pagamentos.${parTxt}`,
+    `<strong>${H(t.desc)}</strong><br>${D(t.date)} · ${R(t.val)} · de ${H(de)}<br>A fatura de ${_ccFatNome(t.faturaPag)} volta a ficar em aberto, o valor volta para o saldo de ${H(de)} e as compras dessa fatura passam a poder ser excluídas.${parTxt}`,
     ()=>{
       _ccTiraDeTodos(new Set([String(id),...pares.map(p=>String(p.id))]));
-      _ccHistAdd({id:t.id,cardId:t.accDest,cardNome:card.name||'',mes:t.faturaPag,val:t.val,date:t.date,de,desc:t.desc,estornadoEm:new Date().toISOString(),por:(window._appSession&&(window._appSession.nome||window._appSession.login))||''});
       toast('Pagamento estornado. A fatura voltou a ficar em aberto.','#888780'); render(); if(typeof scheduleSave==='function') scheduleSave();
     },{okLabel:'Estornar pagamento',icon:'triangle-alert'});
 }
@@ -5976,20 +6003,18 @@ function _ccEstornarFatura(cardId,mes){
   if(pags.length===1){ _ccPagEstornar(pags[0].id); return; }
   const pares=_ccParesExtras(pags), tot=pags.reduce((s,t)=>s+(+t.val||0),0);
   _showConfirm(`Estornar os ${pags.length} pagamentos da fatura?`,
-    `<ul class="vinc-lista">${pags.map(t=>`<li>${D(t.date)} · ${R(t.val)} · de ${H(accBy(t.accId).name||'')}</li>`).join('')}</ul>Total ${R(tot)}. A fatura de ${_ccFatNome(mes)} volta a ficar em aberto e os valores voltam para o saldo das contas de origem.${pares.length?` ${pares.length} linha${pares.length!==1?'s':''} ligada${pares.length!==1?'s':''} no extrato também sa${pares.length!==1?'em':'i'}.`:''} Os estornos ficam no histórico de pagamentos.`,
+    `<ul class="vinc-lista">${pags.map(t=>`<li>${D(t.date)} · ${R(t.val)} · de ${H(accBy(t.accId).name||'')}</li>`).join('')}</ul>Total ${R(tot)}. A fatura de ${_ccFatNome(mes)} volta a ficar em aberto e os valores voltam para o saldo das contas de origem.${pares.length?` ${pares.length} linha${pares.length!==1?'s':''} ligada${pares.length!==1?'s':''} no extrato também sa${pares.length!==1?'em':'i'}.`:''}`,
     ()=>{
       _ccTiraDeTodos(new Set([...pags,...pares].map(t=>String(t.id))));
-      _ccHistEstornoLote(pags);
       toast('Pagamentos estornados. A fatura voltou a ficar em aberto.','#888780'); render(); if(typeof scheduleSave==='function') scheduleSave();
     },{okLabel:`Estornar ${pags.length}`,icon:'triangle-alert'});
 }
 function _ccPagAcoes(t){ return `<span class="cc-pag-acoes"><button type="button" class="icon-btn" onclick="_ccPagEditar(${t.id},event)" title="Editar pagamento" aria-label="Editar pagamento ${H(t.desc)}">${_ic('pencil','sm')}</button><button type="button" class="btn-g cc-estornar" onclick="_ccPagEstornar(${t.id},event)" title="Desfaz o pagamento: a fatura volta a ficar em aberto">Estornar</button></span>`; }
 function _ccHistHtml(acc){
   const ativos=_ccPagsDoCartao(acc.id).map(t=>({t,date:t.date,mes:t.faturaPag,val:t.val,de:accBy(t.accId).name||'',ativo:true}));
-  const est=_ccHistLista().filter(h=>String(h.cardId)===String(acc.id)).map(h=>({...h,ativo:false}));
-  const todos=[...ativos,...est].sort((a,b)=>String(b.date).localeCompare(String(a.date)));   // pela data do pagamento, mais recente primeiro
+  const todos=ativos.sort((a,b)=>String(b.date).localeCompare(String(a.date)));   // pela data do pagamento, mais recente primeiro
   return `<section class="card cc-hist">
-    <div class="ph"><h3>${_ic('calendar-clock','lg')} Histórico de pagamentos</h3><span class="cc-mini">${ativos.length} ativo${ativos.length!==1?'s':''}${est.length?` · ${est.length} estornado${est.length!==1?'s':''}`:''}</span></div>
+    <div class="ph"><h3>${_ic('calendar-clock','lg')} Pagamentos de fatura</h3><span class="cc-mini">${ativos.length} pagamento${ativos.length!==1?'s':''}</span></div>
     ${todos.length?`<div class="cc-hist-lista">${todos.map(x=>`<div class="cc-hist-row ${x.ativo?'':'estornado'}">
       <span class="cc-hist-dt">${D(x.date)}</span>
       <span class="cc-hist-desc"><button type="button" class="link-btn" onclick="A.ccMes='${x.mes}';A.ccSelMode=false;render()">Fatura ${_ccFatNome(x.mes)}</button><small>de ${H(x.de)}${x.ativo?'':` · estornado em ${D(String(x.estornadoEm).slice(0,10))}${x.por?' por '+H(x.por):''}`}</small></span>
@@ -6034,16 +6059,28 @@ function _ccTiraDeTodos(ids){
   const tira=d=>{ if(d&&Array.isArray(d.txs)) d.txs=d.txs.filter(x=>!ids.has(String(x.id))); };
   tira(A); if(A.controlesCache) Object.keys(A.controlesCache).forEach(k=>{ if(Number(k)!==A.controleAtivo) tira(A.controlesCache[k]); });
 }
-// Pagamentos apagados pela exclusão em massa do Extrato: registra como estornados
-function _ccHistEstornoLote(pags){
-  const por=(window._appSession&&(window._appSession.nome||window._appSession.login))||'', em=new Date().toISOString();
-  (pags||[]).forEach(t=>_ccHistAdd({id:t.id,cardId:t.accDest,cardNome:accBy(t.accDest).name||'',mes:t.faturaPag,val:t.val,date:t.date,de:accBy(t.accId).name||'',desc:t.desc,estornadoEm:em,por}));
+// Lançamentos do extrato que são pagamento de fatura (a transferência "Pagar fatura" ou a linha
+// "PAGTO FATURA" ligada a ela): não podem ser excluídos; só saem pelo "Estornar pagamento" da fatura.
+function _ccPagsTravados(txs){
+  const out=[], vistos=new Set();
+  (txs||[]).forEach(t=>{ if(!t) return; let pag=null;
+    if(t.type==='transferencia'&&t.faturaPag) pag=t;
+    else if(t.type==='despesa'){ const p=_ccPagPar(t); if(p.length) pag=p[0]; }
+    if(pag&&!vistos.has(String(pag.id))){ vistos.add(String(pag.id)); out.push(pag); } });
+  return out;
+}
+function _ccAvisoPagamento(pags){
+  if(!pags.length) return false;
+  _showConfirm('Fatura paga: estorne o pagamento primeiro',
+    `${pags.length===1?'Este lançamento é o pagamento':'Estes lançamentos são pagamentos'} de fatura de cartão:<ul class="vinc-lista">${pags.map(t=>`<li>${H(accBy(t.accDest).name||'Cartão')} · fatura de ${_ccFatNome(t.faturaPag)} · ${D(t.date)} · ${R(t.val)}</li>`).join('')}</ul><span class="vinc-dica">Para excluir, vá em <strong>Cartões</strong>, abra a fatura e clique em <strong>Estornar pagamento</strong>. O estorno tira o pagamento e a linha ligada do extrato. Nada foi excluído.</span>`,
+    null,{okLabel:'Entendi',icon:'triangle-alert'});
+  return true;
 }
 function _ccAvisoBloqueio(bl){
   if(!bl.length) return false;
   const tot=bl.reduce((s,x)=>s+x.n,0);
   _showConfirm('Fatura paga: estorne o pagamento primeiro',
-    `${tot} compra${tot!==1?'s':''} ${tot!==1?'são':'é'} de fatura que já tem pagamento:<ul class="vinc-lista">${bl.map(x=>`<li>${H(x.acc.name)} · fatura de ${_ccFatNome(x.mes)} (pago ${R(x.pago)}): ${x.n} compra${x.n!==1?'s':''}</li>`).join('')}</ul><span class="vinc-dica">Para excluir, vá em Cartões › Histórico de pagamentos e clique em <strong>Estornar</strong> no pagamento dessa fatura. Nada foi excluído.</span>`,
+    `${tot} compra${tot!==1?'s':''} ${tot!==1?'são':'é'} de fatura que já tem pagamento:<ul class="vinc-lista">${bl.map(x=>`<li>${H(x.acc.name)} · fatura de ${_ccFatNome(x.mes)} (pago ${R(x.pago)}): ${x.n} compra${x.n!==1?'s':''}</li>`).join('')}</ul><span class="vinc-dica">Para excluir, vá em <strong>Cartões</strong>, abra essa fatura e clique em <strong>Estornar pagamento</strong>. Nada foi excluído.</span>`,
     null,{okLabel:'Entendi'});
   return true;
 }
@@ -6322,10 +6359,9 @@ function cBox(){return '';}  // legado — não usado mais
 function askDel(id){
   const t=A.txs.find(x=>x.id===id);
   if(!t) return;
-  // Pagamento de fatura: sai pelo estorno (fica no histórico). Compra de fatura paga: bloqueada.
-  if(t.type==='transferencia'&&t.faturaPag){ _ccPagEstornar(id); return; }
-  // Linha "PAGTO FATURA" do extrato ligada a um pagamento: estorna o pagamento e as duas saem juntas
-  if(t.type==='despesa'){ const _par=_ccPagPar(t); if(_par.length){ _ccPagEstornar(_par[0].id); return; } }
+  // Pagamento de fatura (ou a linha "PAGTO FATURA" ligada a ele): só sai pelo "Estornar pagamento" da fatura.
+  if(_ccAvisoPagamento(_ccPagsTravados([t]))) return;
+  // Compra de fatura que já tem pagamento: bloqueada até estornar
   if(_ccAvisoBloqueio(_ccBloqueio([t]))) return;
   // Lançamento gerado por conta fixa: a fixa volta a ficar pendente naquele mês
   const fixaOwner=A.fixas.find(f=>f.pagamentos&&Object.values(f.pagamentos).includes(id));
@@ -7316,7 +7352,7 @@ function rParametros(m){
     <div class="prm-padroes"><div class="stg-title">Regras disponíveis</div>${PARAMS.map(p=>`<div class="prm-pd"><span>${H(p.titulo)} <span class="prm-onde">${H(p.onde)}</span></span><span>${A.params&&A.params[p.k]?`<strong>${H(p.opcoes.find(o=>o.v===_param(p.k)).t)}</strong>`:`<span class="stg-hint">padrão: ${H(p.opcoes.find(o=>o.v===p.padrao).t)}</span>`}</span></div>`).join('')}</div>
   </div>`;
 }
-const APP_VERSAO='110';
+const APP_VERSAO='111';
 function rArmazenamento(m){
   const fb=window._fbUser;
   const lastBk=(()=>{try{return localStorage.getItem(_lastTxKey().replace('pfp_last_tx_','pfp_last_backup_'));}catch(e){return null;}})();
@@ -7506,7 +7542,7 @@ async function _exExecutarPartes(){
 /* ── Exclusão total ── */
 function abrirExcluirTudo(){
   const s=window._appSession||{}, nuvem=_ehContaNuvem(), u=(A.usuarios||[]).find(x=>x.id===s.id);
-  const comSenha=nuvem||!!(u&&u.senhaHash);
+  const comSenha=(nuvem&&!s.google)||!!(u&&u.senhaHash);
   const nCtl=(A.controles||[]).length;
   _exModal(`
     <div class="cd-icon cd-triangle-alert">${_ic('triangle-alert','lg')}</div>
@@ -7515,7 +7551,7 @@ function abrirExcluirTudo(){
     <div class="ex-aviso">${_ic('hard-drive','sm')}<span>Antes de apagar, o app grava um <strong>backup .json no seu computador</strong>. Se o backup não for gravado, nada é apagado.</span></div>
     ${comSenha
       ?`<div class="fr"><label for="ex-senha">Confirme com a sua senha${nuvem?' da nuvem':''}</label><input id="ex-senha" type="password" autocomplete="current-password" placeholder="Sua senha" onkeydown="if(event.key==='Enter')_exExecutarTudo()"></div>`
-      :`<div class="fr"><label for="ex-frase">Esta conta não tem senha. Digite <strong>APAGAR TUDO</strong> para confirmar</label><input id="ex-frase" type="text" autocomplete="off" placeholder="APAGAR TUDO" onkeydown="if(event.key==='Enter')_exExecutarTudo()"></div>`}
+      :`<div class="fr"><label for="ex-frase">${s.google?'Você entrou com a conta Google.':'Esta conta não tem senha.'} Digite <strong>APAGAR TUDO</strong> para confirmar</label><input id="ex-frase" type="text" autocomplete="off" placeholder="APAGAR TUDO" onkeydown="if(event.key==='Enter')_exExecutarTudo()"></div>`}
     ${nuvem&&(window._fbOffline||!window._fb)?'<div class="ex-erro">Sem conexão com a nuvem: é preciso estar on-line para conferir a senha.</div>':''}
     <div class="ex-erro" id="ex-erro"></div>
     <div class="cd-actions"><button class="btn-g" onclick="_exFechar()">Cancelar</button><button class="btn-d ex-ok" id="ex-ok" onclick="_exExecutarTudo()">${_ic('trash-2','sm')} Fazer backup e excluir tudo</button></div>`);
@@ -7614,10 +7650,23 @@ function _gdCarregarGis(){
     s.onload=()=>ok(); s.onerror=()=>{ window._gdGisP=null; erro(new Error('Não foi possível carregar o login do Google (sem internet?).')); }; document.head.appendChild(s); });
   return window._gdGisP;
 }
+// Entrou no app com a conta Google: o Drive usa o mesmo login (sem Client ID)
+function _gdViaLogin(){ const s=window._appSession; return !!(s&&s.google&&window._fb&&window._fb.tokenGoogle); }
+function _gdUsarTokenLogin(token,email){
+  _gdToken=token; _gdTokenAte=Date.now()+55*60e3;
+  const c=_gdCfg(); _gdSalvarCfg({ativo:true,viaLogin:true,ultimoErro:'',...(c.email!==email?{email,pastaId:null}:{})});
+  document.getElementById('gd-faixa')?.remove();
+}
 // Abre a janela do Google (precisa vir de um clique). consentir=true mostra a tela de permissão de novo.
 async function _gdPedirToken(consentir){
-  const c=_gdCfg(); if(!c.clientId) throw new Error('Informe o Client ID do Google.');
   if(!consentir&&_gdTokenOk()) return _gdToken;
+  if(_gdViaLogin()){
+    let t; try{ t=await window._fb.tokenGoogle(); }
+    catch(e){ const c=e&&e.code||''; throw new Error(/popup-closed|cancelled/.test(c)?'A janela do Google foi fechada.':/popup-blocked/.test(c)?'O navegador bloqueou a janela do Google. Libere pop-ups para este site.':'Falha ao renovar o acesso ao Drive ('+(c||e.message||e)+').'); }
+    if(!t) throw new Error('O Google não liberou o acesso ao Drive.');
+    _gdToken=t; _gdTokenAte=Date.now()+55*60e3; return t;
+  }
+  const c=_gdCfg(); if(!c.clientId) throw new Error('Entre no app com a sua conta Google para conectar o Drive.');
   await _gdCarregarGis();
   return new Promise((ok,erro)=>{
     const tc=google.accounts.oauth2.initTokenClient({client_id:c.clientId,scope:GD_SCOPE,
@@ -7670,7 +7719,7 @@ function _gdFaixa(){
 }
 // Automático: depois de salvar e ao abrir o app, se passou o intervalo. Sem conexão válida, mostra a faixa (o Google exige um clique).
 async function _gdAuto(){
-  const c=_gdCfg(); if(!c.ativo||!c.clientId||!_gdOrigemOk()||_gdOcupado||!window._bootDone) return;
+  const c=_gdCfg(); if(!c.ativo||!(c.clientId||_gdViaLogin())||!_gdOrigemOk()||_gdOcupado||!window._bootDone) return;
   if(_qtdConteudo()===0) return;
   const h=+c.intervaloH||24; if(c.ultimo&&Date.now()-new Date(c.ultimo).getTime()<h*3600e3) return;
   if(!_gdTokenOk()){ _gdFaixa(); return; }
@@ -7687,9 +7736,11 @@ async function _gdAgora(){
   finally{ _gdOcupado=false; render(); }
 }
 async function _gdConectar(){
-  const inp=document.getElementById('gd-client'), id=(inp&&inp.value||_gdCfg().clientId||'').trim();
-  if(!/\.apps\.googleusercontent\.com$/.test(id)){ toast('Cole o Client ID completo (termina em .apps.googleusercontent.com).','var(--expense)',5000); return; }
-  if(_gdCfg().clientId!==id) _gdSalvarCfg({clientId:id,pastaId:null});
+  if(!_gdViaLogin()){
+    const inp=document.getElementById('gd-client'), id=(inp&&inp.value||_gdCfg().clientId||'').trim();
+    if(!/\.apps\.googleusercontent\.com$/.test(id)){ toast('Entre no app com "Entrar com Google" ou cole um Client ID (termina em .apps.googleusercontent.com).','var(--expense)',6000); return; }
+    if(_gdCfg().clientId!==id) _gdSalvarCfg({clientId:id,pastaId:null});
+  }
   if(_gdOcupado) return; _gdOcupado=true;
   try{
     await _gdPedirToken(true);
@@ -7727,16 +7778,23 @@ function _gdHtml(){
   if(!_gdOrigemOk()) return `<div class="stg-text">Guarda cópias automáticas no <strong>seu Google Drive</strong>. Para conectar, abra o app pelo <strong>endereço do site</strong> (https://…): aberto pelo arquivo .html no computador, o Google não permite o login.</div>
     ${c.ativo?`<div class="stg-hint">Conectado${c.email?' como '+H(c.email):''} quando o app é aberto pelo site.${c.ultimo?' Último backup: '+new Date(c.ultimo).toLocaleString('pt-BR')+'.':''}</div>`:''}
     <div class="stg-hint">Neste modo, use <strong>Exportar backup</strong> acima.</div>`;
-  if(!c.ativo) return `<div class="stg-text">Conecte a sua conta Google e o app salva sozinho um backup <strong>.json</strong> na pasta <strong>${H(GD_PASTA)}</strong> do seu Drive. Cada backup é um arquivo novo, e nenhum é salvo se o app estiver vazio. O app só tem acesso aos arquivos que ele mesmo cria no seu Drive.</div>
+  const intro=`<div class="stg-text">Conecte a sua conta Google e o app salva sozinho um backup <strong>.json</strong> na pasta <strong>${H(GD_PASTA)}</strong> do seu Drive. Cada backup é um arquivo novo, e nenhum é salvo se o app estiver vazio. O app só tem acesso aos arquivos que ele mesmo cria no seu Drive.</div>`;
+  if(!c.ativo&&_gdViaLogin()) return `${intro}
+    <div class="stg-hint">Você entrou com a conta Google <strong>${H((window._appSession||{}).login||'')}</strong>: é só clicar para ligar.</div>
+    ${c.ultimoErro?`<div class="ex-erro">${H(c.ultimoErro)}</div>`:''}
+    <div class="stg-actions"><button class="btn-p" onclick="_gdConectar()">${_ic('link','sm')} Conectar Google Drive</button></div>`;
+  if(!c.ativo) return `${intro}
+    <div class="stg-hint">O jeito mais fácil: <strong>saia</strong> e entre de novo com o botão <strong>Entrar com Google</strong>. O Drive é conectado no mesmo clique.</div>
+    <details class="gd-ajuda"><summary>Avançado: conectar com um Client ID próprio</summary>
     <div class="fr"><label for="gd-client">Client ID do Google</label><input id="gd-client" type="text" autocomplete="off" spellcheck="false" placeholder="123456-abc.apps.googleusercontent.com" value="${H(c.clientId||'')}"></div>
-    <details class="gd-ajuda"><summary>Como conseguir o Client ID (uma vez só, ~5 min)</summary><ol>
+    <ol>
       <li>Abra <strong>console.cloud.google.com</strong> e crie um projeto (ou use o do Firebase do app).</li>
       <li>Em <strong>APIs e serviços › Biblioteca</strong>, ative a <strong>Google Drive API</strong>.</li>
       <li>Em <strong>Tela de consentimento OAuth</strong>, escolha <em>Externo</em>, preencha o nome do app e adicione o seu e-mail em <em>Usuários de teste</em>.</li>
       <li>Em <strong>Credenciais › Criar credenciais › ID do cliente OAuth</strong>, tipo <em>Aplicativo da Web</em>. Em <em>Origens JavaScript autorizadas</em>, coloque <code>${H(location.origin)}</code>.</li>
-      <li>Copie o ID gerado (termina em <code>.apps.googleusercontent.com</code>) e cole acima.</li></ol></details>
-    ${c.ultimoErro?`<div class="ex-erro">${H(c.ultimoErro)}</div>`:''}
-    <div class="stg-actions"><button class="btn-p" onclick="_gdConectar()">${_ic('link','sm')} Conectar Google Drive</button></div>`;
+      <li>Copie o ID gerado (termina em <code>.apps.googleusercontent.com</code>) e cole acima.</li></ol>
+    <div class="stg-actions"><button class="btn-g" onclick="_gdConectar()">${_ic('link','sm')} Conectar com Client ID</button></div></details>
+    ${c.ultimoErro?`<div class="ex-erro">${H(c.ultimoErro)}</div>`:''}`;
   const opt=(v,a,t)=>`<option value="${v}" ${String(a)===String(v)?'selected':''}>${t}</option>`;
   return `<div class="stg-text">${_ic('cloud','sm')} Conectado${c.email?` como <strong>${H(c.email)}</strong>`:''} · pasta <strong>${H(GD_PASTA)}</strong>${_gdTokenOk()?'':' <span class="stg-hint">(o Google pede um clique a cada sessão)</span>'}</div>
     <div class="stg-hint">${c.ultimo?`Último backup: <strong>${new Date(c.ultimo).toLocaleString('pt-BR')}</strong>${c.ultimoQtd!=null?` · ${c.ultimoQtd} lançamentos`:''}`:'Nenhum backup enviado ainda.'}</div>
@@ -7895,6 +7953,7 @@ function dbSave() {
   if (window._fbUser && window._fb && !window._fbOffline) {
     clearTimeout(window._fbSyncTimer);
     window._fbSyncTimer = setTimeout(() => {
+      if (!window._fbUser || !window._fb || _fbSessUid() !== window._fbUser.uid) return; // saiu ou trocou de conta nesse meio tempo
       const fbPayload = {};
       FB_FIELDS.forEach(k => { fbPayload[k] = A[k]; });
       try { const vm = _vaultMetaRaw('fb:' + window._fbUser.uid); if (vm) fbPayload._vaultMeta = vm; } catch(e) {}
@@ -8393,6 +8452,7 @@ function _sanDeep(o,depth){
   }
 }
 function _runContentSchemaMigrations(){
+  if(A.params&&A.params._ccPagHist) delete A.params._ccPagHist;   // histórico de estornos não é mais guardado
   _tirarSufixoFixa(A.txs);
   if(A.controlesCache) Object.keys(A.controlesCache).forEach(k=>{ const c=A.controlesCache[k]; if(c) _tirarSufixoFixa(c.txs); });
   try{ USER_FIELDS.forEach(k=>_sanDeep(A[k],0)); _sanDeep(A.usuarios,0); }catch(e){}
@@ -11368,7 +11428,7 @@ function _minhaContaHtml(subTabsHtml){
   const papelLabel={admin:'Administrador',usuario:'Usuário',visitante:'Visitante'};
   const nome=nuvem?(s.nome||s.login):(u&&(u.nome||u.login))||s.nome||'';
   const login=nuvem?s.login:(u&&u.login)||s.login||'';
-  const tag=nuvem?'Conta na nuvem':(papelLabel[(u&&u.papel)||s.papel]||'Usuário');
+  const tag=nuvem?(s.google?'Conta Google':'Conta na nuvem'):(papelLabel[(u&&u.papel)||s.papel]||'Usuário');
   const semNet=nuvem&&(window._fbOffline||!window._fb||!window._fb.trocarSenha);
   const campo=(id,lbl,ph,ac)=>`<div class="fr"><label for="${id}">${lbl}</label><div style="position:relative"><input type="password" id="${id}" placeholder="${ph}" autocomplete="${ac}" style="padding-right:44px;width:100%"><button type="button" class="mc-olho" onclick="const i=document.getElementById('${id}');i.type=i.type==='password'?'text':'password'" aria-label="Mostrar ou esconder a senha"><svg class="ic sm" aria-hidden="true"><use href="#i-eye"/></svg></button></div></div>`;
   return `<div class="card">
@@ -11378,7 +11438,10 @@ function _minhaContaHtml(subTabsHtml){
       <div class="mc-av">${H(String(nome||'?')[0].toUpperCase())}</div>
       <div class="mc-id"><div class="mc-nome">${H(nome)} <span class="mc-tag">${H(tag)}</span></div><div class="mc-login">${H(login)}</div></div>
     </div>
-    <div class="mc-box">
+    ${s.google?`<div class="mc-box">
+      <h3 class="mc-tit"><svg class="ic" aria-hidden="true"><use href="#i-lock"/></svg> Senha</h3>
+      <p class="mc-sub">Você entra com a sua <b>conta Google</b>. A senha e a verificação em duas etapas são gerenciadas pelo Google, em myaccount.google.com.</p>
+    </div>`:`<div class="mc-box">
       <h3 class="mc-tit"><svg class="ic" aria-hidden="true"><use href="#i-lock"/></svg> Trocar minha senha</h3>
       <p class="mc-sub">${nuvem?'É a senha que você usa para entrar com este e-mail, em qualquer aparelho.':'É a senha que você usa para entrar com este login neste aparelho.'} Mínimo de 6 caracteres.</p>
       ${semNet?`<div class="mc-aviso"><svg class="ic sm" aria-hidden="true"><use href="#i-wifi"/></svg> Para trocar a senha da conta na nuvem é preciso estar conectado à internet.</div>`:''}
@@ -11389,7 +11452,7 @@ function _minhaContaHtml(subTabsHtml){
       </div>
       <div id="mc-erro" class="mc-erro" style="display:none"></div>
       <div style="display:flex;justify-content:flex-end;margin-top:12px"><button class="btn-r" id="mc-btn" onclick="trocarMinhaSenha()" ${semNet?'disabled':''}><svg class="ic sm" aria-hidden="true"><use href="#i-check"/></svg> Trocar senha</button></div>
-    </div>
+    </div>`}
     <p class="mc-rodape">${nuvem?'Cada conta por e-mail é separada: aqui você só gerencia a sua.':'Criar, editar e excluir usuários é só para o Administrador.'}</p>
   </div>`;
 }
@@ -12796,7 +12859,7 @@ function exportRelatorioXLSX(){
 window._appSession = null; // {id, nome, login, papel}
 
 function _sessionSet(user){
-  window._appSession = {id:user.id, nome:user.nome, login:user.login, papel:user.papel||'usuario'};
+  window._appSession = {id:user.id, nome:user.nome, login:user.login, papel:user.papel||'usuario', ...(user.google?{google:true}:{})};
   // Atualiza chip no topbar
   const chip  = document.getElementById('session-chip');
   const name  = document.getElementById('session-name');
@@ -12949,6 +13012,68 @@ async function _fbLoginOffline(email,pass){
   return 'ok';
 }
 
+// ═══ Entrar com a conta Google (Firebase) — o mesmo clique conecta o backup no Google Drive ═══
+// Conta Google não tem senha no app: a cópia deste aparelho fica sem a camada de senha (a nuvem continua
+// protegida pelo login do Google). Se havia uma cópia protegida por senha desta mesma conta, ela é guardada
+// de lado (não é apagada) e os dados vêm da nuvem.
+let _loginGoogleOcupado = false;
+async function appLoginGoogle(hint) {
+  if (_loginGoogleOcupado) return;
+  const errEl = document.getElementById('login-err'); if (errEl) errEl.style.display = 'none';
+  if (!_gdOrigemOk()) { _loginErr('Entrar com Google só funciona com o app aberto pelo endereço do site (https://…). Pelo arquivo no computador, entre com e-mail e senha.'); return; }
+  if (!navigator.onLine) { _loginErr('Sem internet. Para entrar com Google é preciso estar conectado.'); return; }
+  const btn = document.getElementById('login-btn-google'), lbl = btn && btn.querySelector('span');
+  const fim = () => { _loginGoogleOcupado = false; if (btn) btn.disabled = false; if (lbl) lbl.textContent = 'Entrar com Google'; };
+  _loginGoogleOcupado = true; if (btn) btn.disabled = true; if (lbl) lbl.textContent = 'Abrindo o Google…';
+  try {
+    if (!window._fb && window._fbGarantirSdk) { try { await _comTempo(window._fbGarantirSdk(), 10000); } catch(e) {} }
+    if (!window._fb || !window._fb.signInGoogle) { fim(); _loginErr('Não consegui carregar o login do Google. Verifique a internet e tente de novo.'); return; }
+    let r;
+    try { r = await window._fb.signInGoogle(typeof hint === 'string' ? hint : ''); }
+    catch(e) {
+      fim(); const c = e && e.code || '';
+      _loginErr(/popup-closed|cancelled-popup/.test(c) ? 'A janela do Google foi fechada antes de terminar.'
+        : /popup-blocked/.test(c) ? 'O navegador bloqueou a janela do Google. Libere pop-ups para este site e tente de novo.'
+        : /unauthorized-domain/.test(c) ? 'Este endereço ainda não está autorizado no Firebase (Authentication › Configurações › Domínios autorizados).'
+        : /operation-not-allowed/.test(c) ? 'O login com Google ainda não foi ativado no Firebase (Authentication › Método de login › Google).'
+        : /account-exists-with-different-credential/.test(c) ? 'Já existe uma conta com este e-mail usando senha. Entre com e-mail e senha.'
+        : _fbErroDeRede(e) ? 'Sem conexão com a internet.'
+        : 'Não foi possível entrar com Google (' + (c || e.message || e) + ').');
+      return;
+    }
+    const uid = r.user.uid, email = r.user.email || '', id = 'fb:' + uid;
+    window._fbUser = r.user;
+    try { localStorage.setItem('pfp_fb_last_email', email); localStorage.setItem('pfp_fb_last_google', '1'); } catch(e) {}
+    if (lbl) lbl.textContent = 'Sincronizando…';
+    // Cópia deste aparelho protegida por senha (de quando entrava com e-mail e senha): guarda de lado e usa a da nuvem
+    try {
+      const k = userDataKey(id), v = localStorage.getItem(k);
+      if (v && JSON.parse(v)._enc) {
+        localStorage.setItem(k + '_antigo', v); localStorage.setItem(_encWrapKey(id) + '_antigo', localStorage.getItem(_encWrapKey(id)) || '');
+        localStorage.removeItem(k); _fbSyncSet(uid, { pend: false, cloudTs: '' });
+      }
+    } catch(e) {}
+    _encFechar();
+    _sessionPassMem = null;
+    window._fbOffline = false; window._fbLoginMode = 'firebase';
+    window._appSession = { id, nome: (r.user.displayName || email.split('@')[0]), login: email, papel: 'admin', google: true };
+    await _loadUserContent({ id });
+    try { await _fbSincronizar(uid); }
+    catch(syncErr) { console.warn('Firebase load after Google login:', syncErr); window._fbOffline = true; _updateFbChip('pendente'); }
+    _sessionSet(window._appSession);
+    if (!window._fbOffline) _updateFbChip('synced');
+    // Google Drive: o mesmo login já autoriza o backup
+    if (r.token && typeof _gdUsarTokenLogin === 'function') _gdUsarTokenLogin(r.token, email);
+    _hideLoginScreen();
+    fim();
+    toast('☁️ Bem-vindo! Entrou com Google' + (r.token ? ' e o backup no Google Drive está ligado.' : '.'), '#2563EB', 4500);
+    render();
+    if (typeof _gdAuto === 'function') setTimeout(_gdAuto, 3000);
+  } catch(e) {
+    console.error('Login Google:', e); fim(); _loginErr('Erro ao entrar com Google: ' + (e.message || e));
+  }
+}
+
 // ── Login unificado: tenta Firebase (e-mail) ou local (usuário) ──
 
 // ── Conta Firebase recente na tela de login ──
@@ -12962,12 +13087,15 @@ function _loginShowRecent() {
   const nameEl = document.getElementById('login-recent-name');
   if (avatar) avatar.textContent = name[0].toUpperCase();
   if (nameEl) nameEl.textContent = email;
+  const tipo = box.querySelector('#login-recent-tipo');
+  if (tipo) tipo.textContent = localStorage.getItem('pfp_fb_last_google') === '1' ? 'Conta Google' : 'Conta Firebase';
   box.style.display = 'block';
 }
 
 function _loginUseRecent() {
   const email = localStorage.getItem('pfp_fb_last_email') || '';
   if (!email) return;
+  if (localStorage.getItem('pfp_fb_last_google') === '1') { appLoginGoogle(email); return; }
   const idEl = document.getElementById('login-id');
   if (idEl) {
     idEl.value = email;
