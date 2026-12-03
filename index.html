@@ -14,7 +14,7 @@
   <link rel="apple-touch-icon" href="apple-touch-icon.png">
   <link rel="icon" type="image/png" sizes="32x32" href="favicon-32.png">
   <link rel="icon" type="image/svg+xml" href="icon.svg">
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net https://www.gstatic.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com data:; img-src 'self' data: blob:; connect-src 'self' https://www.gstatic.com https://cdn.jsdelivr.net https://api.anthropic.com https://*.googleapis.com https://*.firebaseio.com https://*.firebaseapp.com wss://*.firebaseio.com; worker-src 'self' blob: https://cdn.jsdelivr.net; manifest-src 'self'; frame-src https://*.firebaseapp.com; object-src 'none'; base-uri 'none'; form-action 'none'">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net https://www.gstatic.com https://accounts.google.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com https://accounts.google.com; font-src 'self' https://fonts.gstatic.com data:; img-src 'self' data: blob:; connect-src 'self' https://www.gstatic.com https://cdn.jsdelivr.net https://api.anthropic.com https://*.googleapis.com https://*.firebaseio.com https://*.firebaseapp.com wss://*.firebaseio.com https://accounts.google.com; worker-src 'self' blob: https://cdn.jsdelivr.net; manifest-src 'self'; frame-src https://*.firebaseapp.com https://accounts.google.com; object-src 'none'; base-uri 'none'; form-action 'none'">
   <meta name="referrer" content="no-referrer">
   <title>Minhas Finanças</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -1232,6 +1232,21 @@ html.dark .sub-tab:hover{color:var(--text-muted);background:var(--surface-hover)
 .btn-r:hover{background:#1D4ED8;transform:translateY(-1px);box-shadow:0 4px 16px rgba(37,99,235,.35)}
 .btn-p{background:var(--purple);color:#fff;border:none;border-radius:var(--radius-md);padding:9px 16px;font-size:14px;font-weight:700;cursor:pointer;display:flex;align-items:center;gap:5px;font-family:var(--font-sans);transition:all .18s}
 .btn-p:hover{background:#6D28D9;transform:translateY(-1px);box-shadow:0 4px 16px rgba(124,58,237,.35)}
+.gd-ajuda{margin:6px 0 10px;font-size:13px;color:var(--gray-600)}
+.gd-ajuda summary{cursor:pointer;font-weight:600;color:var(--blue)}
+.gd-ajuda ol{margin:8px 0 0 18px;padding:0;display:flex;flex-direction:column;gap:4px}
+.gd-ajuda code{font-size:12px;background:var(--gray-100,#f1f5f9);padding:1px 5px;border-radius:4px;word-break:break-all}
+.gd-opcoes{display:flex;gap:16px;flex-wrap:wrap;margin:10px 0;font-size:13px}
+.gd-opcoes label{display:flex;align-items:center;gap:6px}
+.gd-opcoes select{font-size:13px;padding:4px 8px;border-radius:6px;border:1px solid var(--gray-300,#d1d5db);background:var(--input-bg,#fff);color:inherit}
+.gd-lista{display:flex;flex-direction:column;max-height:50vh;overflow:auto;margin:8px 0}
+.gd-item{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:8px 2px;border-bottom:1px solid var(--gray-100,#f1f5f9)}
+.gd-item span{display:flex;flex-direction:column;min-width:0}
+.gd-item small{color:var(--text-muted);font-size:11.5px;overflow:hidden;text-overflow:ellipsis}
+.btn-rosa{background:#ec7fa0;color:#fff;border:none;border-radius:var(--radius-md);padding:8px 14px;font-size:14px;font-weight:700;cursor:pointer;display:flex;align-items:center;gap:5px;font-family:var(--font-sans);transition:all .18s}
+.btn-rosa:not(:disabled):hover{background:#e2698e}
+html.dark .btn-rosa{background:#c95f80}
+.btn-grn:disabled,.cc-estornar-fat:disabled{opacity:.45;cursor:not-allowed;box-shadow:none;filter:grayscale(.3)}
 .btn-grn{background:var(--green);color:#fff;border:none;border-radius:var(--radius-md);padding:8px 14px;font-size:14px;font-weight:700;cursor:pointer;display:flex;align-items:center;gap:5px;font-family:var(--font-sans);transition:all .18s}
 .btn-grn:hover{background:#047857;transform:translateY(-1px);box-shadow:0 4px 14px rgba(5,150,105,.3)}
 .btn-g{background:#fff;border:1.5px solid var(--gray-200);border-radius:var(--radius-md);padding:8px 14px;font-size:14px;font-weight:600;cursor:pointer;color:var(--gray-600);font-family:var(--font-sans);transition:all .15s}
@@ -5954,6 +5969,20 @@ function _ccPagEstornar(id,e){
       toast('Pagamento estornado. A fatura voltou a ficar em aberto.','#888780'); render(); if(typeof scheduleSave==='function') scheduleSave();
     },{okLabel:'Estornar pagamento',icon:'triangle-alert'});
 }
+// Botão "Estornar" da fatura: um pagamento → estorno normal; vários (pagamentos parciais) → estorna todos de uma vez
+function _ccEstornarFatura(cardId,mes){
+  const pags=faturaInfo(accBy(cardId),mes).pags||[];
+  if(!pags.length) return;
+  if(pags.length===1){ _ccPagEstornar(pags[0].id); return; }
+  const pares=_ccParesExtras(pags), tot=pags.reduce((s,t)=>s+(+t.val||0),0);
+  _showConfirm(`Estornar os ${pags.length} pagamentos da fatura?`,
+    `<ul class="vinc-lista">${pags.map(t=>`<li>${D(t.date)} · ${R(t.val)} · de ${H(accBy(t.accId).name||'')}</li>`).join('')}</ul>Total ${R(tot)}. A fatura de ${_ccFatNome(mes)} volta a ficar em aberto e os valores voltam para o saldo das contas de origem.${pares.length?` ${pares.length} linha${pares.length!==1?'s':''} ligada${pares.length!==1?'s':''} no extrato também sa${pares.length!==1?'em':'i'}.`:''} Os estornos ficam no histórico de pagamentos.`,
+    ()=>{
+      _ccTiraDeTodos(new Set([...pags,...pares].map(t=>String(t.id))));
+      _ccHistEstornoLote(pags);
+      toast('Pagamentos estornados. A fatura voltou a ficar em aberto.','#888780'); render(); if(typeof scheduleSave==='function') scheduleSave();
+    },{okLabel:`Estornar ${pags.length}`,icon:'triangle-alert'});
+}
 function _ccPagAcoes(t){ return `<span class="cc-pag-acoes"><button type="button" class="icon-btn" onclick="_ccPagEditar(${t.id},event)" title="Editar pagamento" aria-label="Editar pagamento ${H(t.desc)}">${_ic('pencil','sm')}</button><button type="button" class="btn-g cc-estornar" onclick="_ccPagEstornar(${t.id},event)" title="Desfaz o pagamento: a fatura volta a ficar em aberto">Estornar</button></span>`; }
 function _ccHistHtml(acc){
   const ativos=_ccPagsDoCartao(acc.id).map(t=>({t,date:t.date,mes:t.faturaPag,val:t.val,de:accBy(t.accId).name||'',ativo:true}));
@@ -6142,7 +6171,9 @@ function rCartoes(m){
       <button class="btn-r" onclick="novaCompraCartao(${acc.id})">${_ic('plus')} Nova compra</button>
       <button class="btn-g cc-acao-sec" onclick="importarFaturaPdf(${acc.id})">${_ic('file-input')} Importar fatura (PDF)</button>
       ${f.itens.length&&!A.ccSelMode?`<button class="btn-g cc-acao-sec" onclick="ccSelIniciar()">${_ic('square-check-big')} Selecionar</button>`:''}
-      ${f.restante>0&&f.status!=='aberta'?`<button class="btn-grn" onclick="abrirPagarFatura(${acc.id},'${f.mes}')">${_ic('check')} Pagar fatura</button>`:f.restante>0?`<button class="btn-g" onclick="abrirPagarFatura(${acc.id},'${f.mes}')">Antecipar<span class="cc-txt-longo"> pagamento</span></button>`:''}
+      ${f.restante>0&&f.status==='aberta'?`<button class="btn-g" onclick="abrirPagarFatura(${acc.id},'${f.mes}')">Antecipar<span class="cc-txt-longo"> pagamento</span></button>`
+        :`<button class="btn-grn" ${f.restante>0?`onclick="abrirPagarFatura(${acc.id},'${f.mes}')"`:`disabled title="${f.pags.length?'Fatura paga. Para pagar de novo, estorne o pagamento.':'Nada a pagar nesta fatura.'}"`}>${_ic('check')} Pagar fatura</button>`}
+      <button class="btn-rosa cc-estornar-fat"${f.pags.length?`onclick="_ccEstornarFatura(${acc.id},'${f.mes}')" title="Desfaz o pagamento: a fatura volta a ficar em aberto"`:'disabled title="Esta fatura não tem pagamento para estornar."'}>${_ic('undo-2')} Estornar<span class="cc-txt-longo"> pagamento</span></button>
       <div class="mais-wrap cc-mais" onclick="event.stopPropagation()">
         <button type="button" class="btn-g mais-btn" onclick="A.ccMaisOpen=!A.ccMaisOpen;render()" aria-haspopup="menu" aria-expanded="${!!A.ccMaisOpen}" aria-label="Mais ações da fatura" title="Mais ações"><svg class="ic" aria-hidden="true"><use href="#i-more"/></svg></button>
         ${A.ccMaisOpen?`<div class="mais-menu" role="menu">
@@ -7285,7 +7316,7 @@ function rParametros(m){
     <div class="prm-padroes"><div class="stg-title">Regras disponíveis</div>${PARAMS.map(p=>`<div class="prm-pd"><span>${H(p.titulo)} <span class="prm-onde">${H(p.onde)}</span></span><span>${A.params&&A.params[p.k]?`<strong>${H(p.opcoes.find(o=>o.v===_param(p.k)).t)}</strong>`:`<span class="stg-hint">padrão: ${H(p.opcoes.find(o=>o.v===p.padrao).t)}</span>`}</span></div>`).join('')}</div>
   </div>`;
 }
-const APP_VERSAO='105';
+const APP_VERSAO='110';
 function rArmazenamento(m){
   const fb=window._fbUser;
   const lastBk=(()=>{try{return localStorage.getItem(_lastTxKey().replace('pfp_last_tx_','pfp_last_backup_'));}catch(e){return null;}})();
@@ -7300,6 +7331,7 @@ function rArmazenamento(m){
       ${lastBk?`<div class="stg-hint">Último backup exportado neste navegador: ${new Date(lastBk).toLocaleString('pt-BR')}</div>`:'<div class="stg-hint">Nenhum backup exportado neste navegador ainda.</div>'}
       <div class="stg-actions"><button class="btn-p" onclick="exportBackup()"><svg class="ic" aria-hidden="true"><use href="#i-download"/></svg> Exportar backup</button>
       <label class="btn-g" style="cursor:pointer"><svg class="ic" aria-hidden="true"><use href="#i-upload"/></svg> Restaurar backup<input type="file" accept=".json,application/json" style="display:none" onchange="importBackupFile(this)"></label></div>`)}
+    ${sec('cloud','Backup automático no Google Drive',_gdHtml())}
     ${sec('sparkles','Leitura de faturas e categorização (IA)',(()=>{const c=iaCfg();return `
       <div class="stg-text">Escolha como o app lê a fatura do cartão em PDF e sugere categorias na importação de extratos e planilhas. Você sempre revisa antes de importar.</div>
       <label class="stg-check"><input type="radio" name="ia-motor" ${c.motor!=='claude'?'checked':''} onchange="iaSalvar({motor:'local'});render()" style="accent-color:var(--blue)"><span><strong>Leitura no aparelho</strong> (padrão)<br><span class="stg-hint">Grátis e privada: o PDF não sai do navegador. Funciona com o PDF original do banco (com texto).</span></span></label>
@@ -7463,6 +7495,7 @@ async function _exExecutarPartes(){
   (A.fixas||[]).forEach(f=>{ if(!f.pagamentos) return; Object.keys(f.pagamentos).forEach(m=>{ if(p.tx.has(f.pagamentos[m])){ delete f.pagamentos[m]; if(f.pagVinc) delete f.pagVinc[m]; } }); });
   if(p.rg) A.catRegras=[];
   if(p.sn) A.senhas=[];
+  window._qtdCarga = 0;   // exclusão pedida pelo usuário
   _exFechar(); dbSave(); render();
   const total=p.tx.size+p.fx.size+p.acc.size+(p.rg?1:0)+(p.sn?1:0);
   _showUndoToast(`🗑️ Dados excluídos (${total} ite${total>1?'ns':'m'}).${bk?' Backup salvo: '+bk.nome:''}`, ()=>{
@@ -7514,6 +7547,7 @@ async function _exExecutarTudo(){
   const VAZIOS=['accounts','txs','fixas','catRegras','senhas'];
   VAZIOS.forEach(k=>{ A[k]=[]; });
   if(A.controlesCache) Object.keys(A.controlesCache).forEach(id=>{ const c=A.controlesCache[id]; if(c) VAZIOS.forEach(k=>{ c[k]=[]; }); });
+  window._qtdCarga = 0;   // exclusão pedida pelo usuário: a trava de "tudo vazio" não vale aqui
   _exFechar(); dbSave(); render();
   _showConfirm('Tudo excluído',`${_exMsgBackup(bk)}<br><br>Os dados foram apagados. Para trazê-los de volta, use <strong>Restaurar backup</strong> com esse arquivo.`,null,{icon:'🗑️'});
 }
@@ -7540,23 +7574,180 @@ function importBackupFile(input){
   const f=input.files&&input.files[0];
   input.value='';
   if(!f) return;
-  f.text().then(txt=>{
+  f.text().then(txt=>_restaurarBackupTexto(txt,f.name));
+}
+function _restaurarBackupTexto(txt,nomeArq){
+  {
     let d=null; try{d=JSON.parse(txt);}catch(e){}
     if(!d||!Array.isArray(d.txs)||!Array.isArray(d.accounts)){toast('Este arquivo não parece um backup do app.','var(--expense)',4000);return;}
     const quando=d._exportadoEm?' de '+new Date(d._exportadoEm).toLocaleString('pt-BR'):'';
     _showConfirm('Restaurar backup?',
-      `Os dados atuais (contas, lançamentos, fixas, categorias, controles e senhas) serão substituídos pelos do arquivo <strong>${H(f.name)}</strong>${quando}: ${d.txs.length} lançamentos e ${d.accounts.length} contas. Usuários e logins não mudam.<br><br>Dica: exporte um backup dos dados atuais antes, se quiser guardá-los.`,
+      `Os dados atuais (contas, lançamentos, fixas, categorias, controles e senhas) serão substituídos pelos do arquivo <strong>${H(nomeArq)}</strong>${quando}: ${d.txs.length} lançamentos e ${d.accounts.length} contas. Usuários e logins não mudam.<br><br>Dica: exporte um backup dos dados atuais antes, se quiser guardá-los.`,
       ()=>{
         USER_FIELDS.forEach(k=>{ if(d[k]!==undefined) A[k]=d[k]; });
         if(d._vaultMeta){ try{localStorage.setItem(_vaultMetaKey(),d._vaultMeta);}catch(e){} }
         A.cofre={locked:true,masterSet:vaultHasMaster(),key:null,senhasDecrypt:null};
         _vaultMasterMem=null;
         _runContentSchemaMigrations();
+        _marcarCarga();   // restauração pedida pelo usuário: libera a gravação
         dbSave();render();
         toast('Backup restaurado.','var(--income)',3000);
       },{okLabel:'Restaurar',okColor:'#D97706'});
+  }
+}
+
+// ═══ Backup automático no Google Drive ═══
+// Login com a conta Google (Google Identity Services, escopo drive.file: o app só enxerga os arquivos
+// que ele mesmo criou). Os backups .json vão para a pasta "Minhas Finanças - Backups" no Drive da pessoa,
+// um arquivo novo por vez (nunca sobrescreve), guardando os últimos N (os antigos vão para a lixeira).
+// Nunca envia cópia vazia. Só funciona com o app aberto por http/https: o Google não aceita file://.
+const GD_KEY='pfp_gdrive_cfg', GD_PASTA='Minhas Finanças - Backups', GD_SCOPE='https://www.googleapis.com/auth/drive.file', GD_API='https://www.googleapis.com/drive/v3/files';
+function _gdCfg(){ try{ return JSON.parse(localStorage.getItem(GD_KEY)||'{}')||{}; }catch(e){ return {}; } }
+function _gdSalvarCfg(p){ const c={..._gdCfg(),...p}; try{ localStorage.setItem(GD_KEY,JSON.stringify(c)); }catch(e){} return c; }
+function _gdOrigemOk(){ return /^https?:$/.test(location.protocol); }
+let _gdToken=null, _gdTokenAte=0, _gdOcupado=false;
+function _gdTokenOk(){ return !!_gdToken&&Date.now()<_gdTokenAte-60000; }
+function _gdCarregarGis(){
+  if(window.google&&google.accounts&&google.accounts.oauth2) return Promise.resolve();
+  if(window._gdGisP) return window._gdGisP;
+  window._gdGisP=new Promise((ok,erro)=>{ const s=document.createElement('script'); s.src='https://accounts.google.com/gsi/client'; s.async=true;
+    s.onload=()=>ok(); s.onerror=()=>{ window._gdGisP=null; erro(new Error('Não foi possível carregar o login do Google (sem internet?).')); }; document.head.appendChild(s); });
+  return window._gdGisP;
+}
+// Abre a janela do Google (precisa vir de um clique). consentir=true mostra a tela de permissão de novo.
+async function _gdPedirToken(consentir){
+  const c=_gdCfg(); if(!c.clientId) throw new Error('Informe o Client ID do Google.');
+  if(!consentir&&_gdTokenOk()) return _gdToken;
+  await _gdCarregarGis();
+  return new Promise((ok,erro)=>{
+    const tc=google.accounts.oauth2.initTokenClient({client_id:c.clientId,scope:GD_SCOPE,
+      callback:r=>{ if(r&&r.access_token){ _gdToken=r.access_token; _gdTokenAte=Date.now()+(+r.expires_in||3600)*1000; ok(_gdToken); } else erro(new Error((r&&(r.error_description||r.error))||'Autorização negada.')); },
+      error_callback:e=>erro(new Error(e&&e.type==='popup_closed'?'A janela do Google foi fechada.':e&&e.type==='popup_failed_to_open'?'O navegador bloqueou a janela do Google. Libere pop-ups para este site.':(e&&e.message)||'Falha na autorização.'))});
+    tc.requestAccessToken({prompt:consentir?'consent':'',...(c.email?{login_hint:c.email}:{})});
   });
 }
+async function _gdApi(url,opt){
+  if(!_gdTokenOk()) throw new Error('A conexão com o Google expirou. Clique em "Fazer backup agora".');
+  const r=await fetch(url,{...(opt||{}),headers:{...((opt&&opt.headers)||{}),Authorization:'Bearer '+_gdToken}});
+  if(r.status===401){ _gdToken=null; throw new Error('A conexão com o Google expirou. Clique em "Fazer backup agora".'); }
+  if(!r.ok){ let m=''; try{ const j=await r.json(); m=j.error&&j.error.message||''; }catch(e){} throw new Error('Google Drive '+r.status+(m?': '+m:'')); }
+  if(r.status===204) return null;
+  return (opt&&opt.texto)?r.text():r.json();
+}
+async function _gdPasta(){
+  const c=_gdCfg();
+  if(c.pastaId){ try{ const f=await _gdApi(`${GD_API}/${c.pastaId}?fields=id,trashed`); if(f&&!f.trashed) return c.pastaId; }catch(e){ if(/expirou/.test(e.message)) throw e; } }
+  const q=encodeURIComponent(`name='${GD_PASTA}' and mimeType='application/vnd.google-apps.folder' and trashed=false`);
+  const l=await _gdApi(`${GD_API}?q=${q}&spaces=drive&fields=files(id)`);
+  let id=l&&l.files&&l.files[0]&&l.files[0].id;
+  if(!id){ const f=await _gdApi(`${GD_API}?fields=id`,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({name:GD_PASTA,mimeType:'application/vnd.google-apps.folder'})}); id=f.id; }
+  _gdSalvarCfg({pastaId:id}); return id;
+}
+async function _gdListar(pasta){
+  const q=encodeURIComponent(`'${pasta}' in parents and trashed=false`);
+  const l=await _gdApi(`${GD_API}?q=${q}&orderBy=${encodeURIComponent('createdTime desc')}&pageSize=200&fields=${encodeURIComponent('files(id,name,size,createdTime)')}`);
+  return ((l&&l.files)||[]).filter(f=>/^pfp_backup_/.test(f.name));
+}
+async function _gdEnviarBackup(){
+  if(_qtdConteudo()===0) throw new Error('O app está sem contas e lançamentos: o backup não foi feito para não guardar uma cópia vazia.');
+  const pasta=await _gdPasta();
+  const ag=new Date(), p=n=>String(n).padStart(2,'0');
+  const nome=`pfp_backup_${ag.getFullYear()}-${p(ag.getMonth()+1)}-${p(ag.getDate())}_${p(ag.getHours())}${p(ag.getMinutes())}${p(ag.getSeconds())}.json`;
+  const payload=_backupPayload(), bound='pfp'+Date.now();
+  const body=`--${bound}\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n${JSON.stringify({name:nome,parents:[pasta],mimeType:'application/json'})}\r\n--${bound}\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n${JSON.stringify(payload)}\r\n--${bound}--`;
+  const f=await _gdApi('https://www.googleapis.com/upload/drive/v3/files?uploadType=multipart&fields=id,name,size',{method:'POST',headers:{'Content-Type':'multipart/related; boundary='+bound},body});
+  _gdSalvarCfg({ultimo:ag.toISOString(),ultimoNome:f.name,ultimoErro:'',ultimoQtd:(payload.txs||[]).length});
+  // retenção: os mais antigos além do limite vão para a lixeira do Drive (dá para recuperar por 30 dias)
+  try{ const manter=+_gdCfg().manter||30; const fs=await _gdListar(pasta);
+    for(const x of fs.slice(manter)) await _gdApi(`${GD_API}/${x.id}`,{method:'PATCH',headers:{'Content-Type':'application/json'},body:JSON.stringify({trashed:true})}); }catch(e){}
+  return f;
+}
+function _gdFaixa(){
+  if(document.getElementById('gd-faixa')) return;
+  const d=document.createElement('div'); d.id='gd-faixa'; d.className='fb-faixa'; d.setAttribute('role','status');
+  d.innerHTML=`<span>${_ic('cloud','sm')} Backup no Google Drive pendente. Clique para conectar e salvar.</span><button class="btn-r" onclick="_gdAgora()">Fazer backup agora</button><button class="icon-btn" aria-label="Fechar" onclick="this.parentElement.remove()">${_ic('x','sm')}</button>`;
+  document.body.appendChild(d);
+}
+// Automático: depois de salvar e ao abrir o app, se passou o intervalo. Sem conexão válida, mostra a faixa (o Google exige um clique).
+async function _gdAuto(){
+  const c=_gdCfg(); if(!c.ativo||!c.clientId||!_gdOrigemOk()||_gdOcupado||!window._bootDone) return;
+  if(_qtdConteudo()===0) return;
+  const h=+c.intervaloH||24; if(c.ultimo&&Date.now()-new Date(c.ultimo).getTime()<h*3600e3) return;
+  if(!_gdTokenOk()){ _gdFaixa(); return; }
+  _gdOcupado=true;
+  try{ await _gdEnviarBackup(); document.getElementById('gd-faixa')?.remove(); toast('☁️ Backup automático salvo no Google Drive.','var(--income)',3000); }
+  catch(e){ _gdSalvarCfg({ultimoErro:String(e.message||e)}); _gdFaixa(); }
+  finally{ _gdOcupado=false; if(A.tab==='armazenamento') render(); }
+}
+async function _gdAgora(){
+  if(!_gdOrigemOk()){ toast('Abra o app pelo endereço do site (https://…) para usar o Google Drive.','var(--amber)',5000); return; }
+  if(_gdOcupado) return; _gdOcupado=true;
+  try{ await _gdPedirToken(false); const f=await _gdEnviarBackup(); document.getElementById('gd-faixa')?.remove(); toast(`☁️ Backup salvo no Google Drive: ${f.name}`,'var(--income)',4000); }
+  catch(e){ _gdSalvarCfg({ultimoErro:String(e.message||e)}); toast('Google Drive: '+(e.message||e),'var(--expense)',7000); }
+  finally{ _gdOcupado=false; render(); }
+}
+async function _gdConectar(){
+  const inp=document.getElementById('gd-client'), id=(inp&&inp.value||_gdCfg().clientId||'').trim();
+  if(!/\.apps\.googleusercontent\.com$/.test(id)){ toast('Cole o Client ID completo (termina em .apps.googleusercontent.com).','var(--expense)',5000); return; }
+  if(_gdCfg().clientId!==id) _gdSalvarCfg({clientId:id,pastaId:null});
+  if(_gdOcupado) return; _gdOcupado=true;
+  try{
+    await _gdPedirToken(true);
+    try{ const ab=await _gdApi('https://www.googleapis.com/drive/v3/about?fields=user(emailAddress)'); if(ab&&ab.user) _gdSalvarCfg({email:ab.user.emailAddress}); }catch(e){}
+    _gdSalvarCfg({ativo:true,ultimoErro:''});
+    if(_qtdConteudo()>0){ const f=await _gdEnviarBackup(); toast(`☁️ Google Drive conectado. Primeiro backup salvo: ${f.name}`,'var(--income)',5000); }
+    else toast('☁️ Google Drive conectado. O backup começa quando houver dados.','var(--income)',5000);
+  }catch(e){ _gdSalvarCfg({ultimoErro:String(e.message||e)}); toast('Google Drive: '+(e.message||e),'var(--expense)',7000); }
+  finally{ _gdOcupado=false; render(); }
+}
+function _gdDesconectar(){
+  _showConfirm('Desconectar o Google Drive?','Os backups que já estão no seu Drive continuam lá. O app para de enviar backups automáticos deste navegador.',()=>{
+    try{ if(_gdToken&&window.google&&google.accounts&&google.accounts.oauth2) google.accounts.oauth2.revoke(_gdToken,()=>{}); }catch(e){}
+    _gdToken=null; _gdTokenAte=0; _gdSalvarCfg({ativo:false}); document.getElementById('gd-faixa')?.remove(); render(); toast('Google Drive desconectado.','#888780');
+  },{okLabel:'Desconectar'});
+}
+async function _gdAbrirRestaurar(){
+  if(_gdOcupado) return; _gdOcupado=true;
+  try{
+    await _gdPedirToken(false);
+    const fs=await _gdListar(await _gdPasta());
+    _exModal(`<h3 id="ex-tit">${_ic('cloud-download','lg')} Restaurar do Google Drive</h3>
+      <p class="ex-sub">Backups na pasta <strong>${H(GD_PASTA)}</strong>, do mais novo para o mais antigo.</p>
+      ${fs.length?`<div class="gd-lista">${fs.map(f=>`<div class="gd-item"><span><strong>${new Date(f.createdTime).toLocaleString('pt-BR')}</strong><small>${H(f.name)} · ${((+f.size||0)/1024).toFixed(0)} KB</small></span><button class="btn-g" onclick="_gdRestaurar('${H(f.id)}','${H(f.name)}')">Restaurar</button></div>`).join('')}</div>`:'<p class="stg-hint">Nenhum backup no Drive ainda.</p>'}
+      <div class="cd-actions"><button class="btn-g" onclick="_exFechar()">Fechar</button></div>`);
+  }catch(e){ toast('Google Drive: '+(e.message||e),'var(--expense)',7000); }
+  finally{ _gdOcupado=false; }
+}
+async function _gdRestaurar(id,nome){
+  try{ const txt=await _gdApi(`${GD_API}/${id}?alt=media`,{texto:true}); _exFechar(); _restaurarBackupTexto(txt,nome); }
+  catch(e){ toast('Google Drive: '+(e.message||e),'var(--expense)',7000); }
+}
+function _gdHtml(){
+  const c=_gdCfg();
+  if(!_gdOrigemOk()) return `<div class="stg-text">Guarda cópias automáticas no <strong>seu Google Drive</strong>. Para conectar, abra o app pelo <strong>endereço do site</strong> (https://…): aberto pelo arquivo .html no computador, o Google não permite o login.</div>
+    ${c.ativo?`<div class="stg-hint">Conectado${c.email?' como '+H(c.email):''} quando o app é aberto pelo site.${c.ultimo?' Último backup: '+new Date(c.ultimo).toLocaleString('pt-BR')+'.':''}</div>`:''}
+    <div class="stg-hint">Neste modo, use <strong>Exportar backup</strong> acima.</div>`;
+  if(!c.ativo) return `<div class="stg-text">Conecte a sua conta Google e o app salva sozinho um backup <strong>.json</strong> na pasta <strong>${H(GD_PASTA)}</strong> do seu Drive. Cada backup é um arquivo novo, e nenhum é salvo se o app estiver vazio. O app só tem acesso aos arquivos que ele mesmo cria no seu Drive.</div>
+    <div class="fr"><label for="gd-client">Client ID do Google</label><input id="gd-client" type="text" autocomplete="off" spellcheck="false" placeholder="123456-abc.apps.googleusercontent.com" value="${H(c.clientId||'')}"></div>
+    <details class="gd-ajuda"><summary>Como conseguir o Client ID (uma vez só, ~5 min)</summary><ol>
+      <li>Abra <strong>console.cloud.google.com</strong> e crie um projeto (ou use o do Firebase do app).</li>
+      <li>Em <strong>APIs e serviços › Biblioteca</strong>, ative a <strong>Google Drive API</strong>.</li>
+      <li>Em <strong>Tela de consentimento OAuth</strong>, escolha <em>Externo</em>, preencha o nome do app e adicione o seu e-mail em <em>Usuários de teste</em>.</li>
+      <li>Em <strong>Credenciais › Criar credenciais › ID do cliente OAuth</strong>, tipo <em>Aplicativo da Web</em>. Em <em>Origens JavaScript autorizadas</em>, coloque <code>${H(location.origin)}</code>.</li>
+      <li>Copie o ID gerado (termina em <code>.apps.googleusercontent.com</code>) e cole acima.</li></ol></details>
+    ${c.ultimoErro?`<div class="ex-erro">${H(c.ultimoErro)}</div>`:''}
+    <div class="stg-actions"><button class="btn-p" onclick="_gdConectar()">${_ic('link','sm')} Conectar Google Drive</button></div>`;
+  const opt=(v,a,t)=>`<option value="${v}" ${String(a)===String(v)?'selected':''}>${t}</option>`;
+  return `<div class="stg-text">${_ic('cloud','sm')} Conectado${c.email?` como <strong>${H(c.email)}</strong>`:''} · pasta <strong>${H(GD_PASTA)}</strong>${_gdTokenOk()?'':' <span class="stg-hint">(o Google pede um clique a cada sessão)</span>'}</div>
+    <div class="stg-hint">${c.ultimo?`Último backup: <strong>${new Date(c.ultimo).toLocaleString('pt-BR')}</strong>${c.ultimoQtd!=null?` · ${c.ultimoQtd} lançamentos`:''}`:'Nenhum backup enviado ainda.'}</div>
+    ${c.ultimoErro?`<div class="ex-erro">${H(c.ultimoErro)}</div>`:''}
+    <div class="gd-opcoes"><label>Frequência <select onchange="_gdSalvarCfg({intervaloH:+this.value})">${opt(1,c.intervaloH||24,'A cada 1 hora')}${opt(6,c.intervaloH||24,'A cada 6 horas')}${opt(24,c.intervaloH||24,'1 vez por dia')}</select></label>
+      <label>Guardar <select onchange="_gdSalvarCfg({manter:+this.value})">${opt(10,c.manter||30,'últimos 10')}${opt(30,c.manter||30,'últimos 30')}${opt(90,c.manter||30,'últimos 90')}</select></label></div>
+    <div class="stg-actions"><button class="btn-p" onclick="_gdAgora()">${_ic('cloud','sm')} Fazer backup agora</button>
+      <button class="btn-g" onclick="_gdAbrirRestaurar()">${_ic('cloud-download','sm')} Restaurar do Drive</button>
+      <button class="btn-g" onclick="_gdDesconectar()">Desconectar</button></div>`;
+}
+window.addEventListener('load',()=>setTimeout(()=>{ const c=_gdCfg(); if(c.ativo&&_gdOrigemOk()){ _gdCarregarGis().catch(()=>{}); _gdAuto(); } },8000));
 
 // ── Estimativa de uso ──
 async function _storageUsageKB() {
@@ -7604,6 +7795,26 @@ function flushSave(){
   dbSave();
 }
 
+// ── Proteção contra perda de dados ──
+// 1) Se os dados guardados neste aparelho não abriram (erro ao ler/decifrar), nada é gravado
+//    nesta sessão: gravar agora poria uma base vazia por cima da verdadeira (e na nuvem).
+// 2) Se havia contas/lançamentos e de repente tudo ficou vazio sem ter passado por
+//    Configurações › Excluir dados, também não grava.
+function _qtdConteudo(){
+  let n=(A.txs||[]).length+(A.accounts||[]).length;
+  if(A.controlesCache) Object.keys(A.controlesCache).forEach(k=>{ if(Number(k)===A.controleAtivo) return; const c=A.controlesCache[k]; if(c) n+=(c.txs||[]).length+(c.accounts||[]).length; });
+  return n;
+}
+function _marcarCarga(){ window._cargaFalhou=false; window._qtdCarga=_qtdConteudo(); }
+let _avisoTravaEm=0;
+function _avisoTrava(msg){ if(Date.now()-_avisoTravaEm<20000) return; _avisoTravaEm=Date.now(); toast(msg,'var(--expense)',10000); }
+function _podeGravarConteudo(){
+  if(window._cargaFalhou){ _avisoTrava('⚠️ Os dados salvos neste aparelho não abriram. Para não apagá-los, nada está sendo gravado. Recarregue a página e entre de novo.'); return false; }
+  const n=_qtdConteudo(), antes=window._qtdCarga;
+  if(typeof antes==='number'&&antes>=10&&n===0){ _avisoTrava('⚠️ As contas e os lançamentos sumiram da memória do app. Para proteger seus dados, nada foi gravado. Recarregue a página.'); return false; }
+  window._qtdCarga=n;
+  return true;
+}
 // ── dbSave: Disco / OPFS / localStorage ──
 function dbSave() {
   // ── 0) Sincroniza o conteúdo do Controle ativo no cache de controles,
@@ -7632,6 +7843,10 @@ function dbSave() {
     _storageUsageKB().then(kb => { _lastUsageKB = kb; _updateDbStatus(); });
     return;
   }
+
+  // ── Trava contra gravar vazio por cima dos dados ──
+  if (!_podeGravarConteudo()) return;
+  setTimeout(() => { if (typeof _gdAuto === 'function') _gdAuto(); }, 5000);   // backup no Google Drive, se já deu o intervalo
 
   const payload = {};
   USER_FIELDS.forEach(k => { payload[k] = A[k]; });
@@ -8284,8 +8499,9 @@ async function _loadUserContent(user){
       estavaAberto = !data._enc;
       data = await _encAbrirPacote(data);
       USER_FIELDS.forEach(k => { if (data[k] !== undefined) A[k] = data[k]; });
-    } catch(e) { console.error('Erro ao carregar dados do usuário:', e); }
-  }
+      _marcarCarga();
+    } catch(e) { console.error('Erro ao carregar dados do usuário:', e); window._cargaFalhou = true; }
+  } else _marcarCarga();
   _runContentSchemaMigrations();
   // Dados antigos ainda sem proteção: grava já cifrado
   if (raw && estavaAberto && _encKey) { _lastSavedSig = null; setTimeout(() => dbSave(), 0); }
@@ -12651,7 +12867,7 @@ async function _fbOffGuardar(email,uid,pass){ try{ localStorage.setItem('pfp_fb_
 function _comTempo(p,ms){ return Promise.race([p,new Promise((_,rej)=>setTimeout(()=>rej({code:'timeout'}),ms))]); }
 function _fbErroDeRede(e){ return !navigator.onLine||!e||e.code==='auth/network-request-failed'||e.code==='timeout'||e.code==='unavailable'||/network|offline|Failed to fetch/i.test(String(e.message||e)); }
 function _fbPayload(uid){ const p={}; FB_FIELDS.forEach(k=>{ p[k]=A[k]; }); try{ const vm=_vaultMetaRaw(uid!=null?'fb:'+uid:null); if(vm) p._vaultMeta=vm; }catch(e){} p._savedAt=new Date().toISOString(); return p; }
-function _fbAplicar(data,uid){ FB_FIELDS.forEach(k=>{ if(data[k]!==undefined) A[k]=data[k]; }); _vaultMetaDaNuvem(data,uid!=null?'fb:'+uid:null); _runContentSchemaMigrations(); }
+function _fbAplicar(data,uid){ FB_FIELDS.forEach(k=>{ if(data[k]!==undefined) A[k]=data[k]; }); _vaultMetaDaNuvem(data,uid!=null?'fb:'+uid:null); _runContentSchemaMigrations(); _marcarCarga(); }
 async function _fbEnviar(uid){ const p=_fbPayload(uid); _updateFbChip('syncing'); await _comTempo(window._fb.save(uid,p),20000); _fbSyncSet(uid,{pend:false,cloudTs:p._savedAt}); window._fbLastSync=`🚀 ☁️ ${new Date().toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit'})}`; _updateFbChip('synced'); }
 function _fbEscolher(localTs,cloudTs){
   return new Promise(res=>{
