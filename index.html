@@ -571,6 +571,24 @@ html.dark .rg-chip{border-color:var(--line)}
 .rg-opcao input{width:16px!important;height:16px!important;min-height:0!important;padding:0!important;accent-color:var(--amber)}
 .csv-conc{display:inline-block;margin-right:6px;padding:1px 7px;border-radius:999px;font-size:10.5px;font-weight:700;background:#FEF3C7;color:#92400E;border:1px solid #FCD34D;cursor:help;vertical-align:1px}
 html.dark .csv-conc{background:#3a2a06;color:#fbbf24;border-color:#b45309}
+.cc-pag-acoes{display:inline-flex;gap:4px;margin-left:10px;vertical-align:middle}
+.cc-pag-acoes .icon-btn{width:26px;height:26px;padding:0}
+.cc-pag-acoes .cc-estornar{font-size:12px;padding:3px 10px;min-height:0}
+.cc-hist-lista{display:flex;flex-direction:column}
+.cc-hist-row{display:grid;grid-template-columns:96px 1fr auto 120px 150px;gap:10px;align-items:center;padding:9px 4px;border-bottom:1px solid var(--gray-100,#f1f5f9);font-size:13px}
+.cc-hist-row:last-child{border-bottom:none}
+.cc-hist-row.estornado{opacity:.65}
+.cc-hist-row.estornado .cc-hist-val{text-decoration:line-through}
+.cc-hist-dt{color:var(--text-muted);white-space:nowrap}
+.cc-hist-desc{display:flex;flex-direction:column;min-width:0}
+.cc-hist-desc .link-btn{text-align:left;font-weight:600}
+.cc-hist-desc small{color:var(--text-muted);font-size:11.5px}
+.cc-hist-val{text-align:right;font-weight:700;white-space:nowrap}
+.cc-hist-row .cc-pag-acoes{justify-content:flex-end;margin-left:0}
+@media (max-width:600px){.cc-hist-row{grid-template-columns:1fr auto;}.cc-hist-dt{grid-column:1/-1}.cc-hist-row .cc-pag-acoes{grid-column:1/-1}}
+.csv-pagfat{display:flex;align-items:center;gap:6px;flex-wrap:wrap;justify-content:center}
+.csv-pagfat-tag{display:inline-flex;align-items:center;gap:4px;padding:2px 8px;border-radius:999px;font-size:11px;font-weight:700;background:var(--info-bg);color:var(--link-text);white-space:nowrap}
+.csv-pagfat select{font-size:12px;padding:3px 6px;border-radius:6px;border:1px solid var(--gray-300,#d1d5db);background:var(--input-bg,#fff);color:inherit;max-width:170px}
 .csv-up-ic{width:52px;height:52px;margin:0 auto 10px;border-radius:14px;display:flex;align-items:center;justify-content:center;background:var(--blue-light);color:var(--blue)}
 .csv-up-ic .ic{width:26px;height:26px}
 .csv-cat-cel{display:flex;align-items:center;gap:6px;justify-content:flex-start}
@@ -3348,7 +3366,8 @@ const isCC=acc=>acc&&acc.type==='Cartão de crédito';
 // Para cartão de crédito: fatura = -bal (gastos geram fatura positiva, i.e. dívida)
 // Retorna {val, label, color} prontos para exibição
 function balView(acc){const b=bal(acc);if(isCC(acc)){const fatura=-b;return{val:fatura,label:'Fatura',color:fatura>0?'var(--expense)':fatura<0?'var(--income)':'#6B7280'};}return{val:b,label:'Saldo',color:b>=0?'var(--income)':'var(--expense)'};}
-function filt(){return A.txs.filter(t=>t.done&&(A.filt==='all'||t.accId==A.filt||t.accDest==A.filt));}
+// Conta de destino só vale em transferência (igual ao saldo): despesa/receita com accDest antigo não entra no filtro da outra conta
+function filt(){return A.txs.filter(t=>t.done&&(A.filt==='all'||t.accId==A.filt||(t.type==='transferencia'&&t.accDest==A.filt)));}
 function sumT(arr,type){return arr.filter(t=>t.type===type).reduce((s,t)=>s+t.val,0);}
 
 // Calcula fixas ativas para um mês (respeita periodicidade e parcelamento)
@@ -4294,8 +4313,13 @@ function abrirDuplicados(){
 // Exclusão em massa na soma de controles: apaga cada lançamento no controle de onde veio
 function _bulkDeleteMulti(){
   const ids=new Set([...(A.bulkSel||[])].map(String)); const n=ids.size; if(!n) return;
+  const _sel=_allTxsAcrossControles().filter(t=>ids.has(String(t.id)));
+  if(_ccAvisoBloqueio(_ccBloqueio(_sel))) return;
+  const _extra=_ccParesExtras(_sel); _extra.forEach(t=>ids.add(String(t.id)));
+  const _pags=[..._sel,..._extra].filter(t=>t.type==='transferencia'&&t.faturaPag);
   const fontes=[A,...(A.controles||[]).filter(c=>c.id!==A.controleAtivo).map(c=>A.controlesCache&&A.controlesCache[c.id]).filter(Boolean)];
-  _showConfirm(`Excluir ${n} lançamento${n!==1?'s':''}?`,`Eles serão apagados dos controles de onde vieram. Esta ação não pode ser desfeita.`,()=>{
+  _showConfirm(`Excluir ${n} lançamento${n!==1?'s':''}?`,`Eles serão apagados dos controles de onde vieram.${_pags.length?` ${_pags.length} pagamento${_pags.length!==1?'s':''} de fatura ser${_pags.length!==1?'ão':'á'} estornado${_pags.length!==1?'s':''} (fica no histórico do cartão).`:''}${_extra.length?` ${_extra.length} lançamento${_extra.length!==1?'s':''} ligado${_extra.length!==1?'s':''} (pagamento ↔ linha do extrato) também sa${_extra.length!==1?'em':'i'}.`:''} Esta ação não pode ser desfeita.`,()=>{
+    _ccHistEstornoLote(_pags);
     let tot=0, reab=0;
     fontes.forEach(d=>{ if(!Array.isArray(d.txs)) return;
       (d.fixas||[]).forEach(f=>Object.keys(f.pagamentos||{}).forEach(m=>{ if(ids.has(String(f.pagamentos[m]))){ delete f.pagamentos[m]; reab++; } }));
@@ -4307,6 +4331,10 @@ function _bulkDeleteMulti(){
 function bulkDelete(){
   const n=A.bulkSel?A.bulkSel.size:0;
   if(!n)return;
+  const _sel=A.txs.filter(t=>A.bulkSel.has(t.id));
+  if(_ccAvisoBloqueio(_ccBloqueio(_sel))) return;
+  const _extra=_ccParesExtras(_sel);
+  const _pags=[..._sel,..._extra].filter(t=>t.type==='transferencia'&&t.faturaPag);
   // Verifica quantas fixas serão reativadas (para mostrar no aviso)
   let fixasPreview=0;
   A.bulkSel.forEach(id=>{
@@ -4320,8 +4348,10 @@ function bulkDelete(){
     :'';
   _showConfirm(
     `Excluir ${n} lançamento${n!==1?'s':''}?`,
-    `Esta ação não pode ser desfeita.${fixaWarn}`,
+    `${_pags.length?`${_pags.length} pagamento${_pags.length!==1?'s':''} de fatura ser${_pags.length!==1?'ão':'á'} estornado${_pags.length!==1?'s':''} (fica no histórico do cartão). `:''}${_extra.length?`${_extra.length} lançamento${_extra.length!==1?'s':''} ligado${_extra.length!==1?'s':''} (pagamento ↔ linha do extrato) também sa${_extra.length!==1?'em':'i'}. `:''}Esta ação não pode ser desfeita.${fixaWarn}`,
     ()=>{
+      _ccHistEstornoLote(_pags);
+      if(_extra.length) _ccTiraDeTodos(new Set(_extra.map(t=>String(t.id))));
       let fixasReativadas=0;
       A.bulkSel.forEach(id=>{
         A.fixas.forEach(f=>{
@@ -5823,7 +5853,9 @@ function _lancarParcelado(obj,n){
 function abrirPagarFatura(cardId,mes){
   const acc=accBy(cardId); const f=faturaInfo(acc,mes);
   const origem=_allAccounts().find(a=>!isCC(a));
-  A.payFat={cardId,mes,from:origem?origem.id:'',val:f.restante?String(f.restante):'',date:today()};
+  // Fatura que já venceu: sugere a data do vencimento (senão o pagamento cai no mês de hoje no Extrato, longe da fatura)
+  const hoje=today(), dataSug=_ccOk(acc)&&f.vencimento&&f.vencimento<hoje?f.vencimento:hoje;
+  A.payFat={cardId,mes,from:origem?origem.id:'',val:f.restante?String(f.restante):'',date:dataSug};
   render();
 }
 function confirmarPagarFatura(){
@@ -5883,6 +5915,7 @@ function _ccSelBarra(f){
 function ccExcluirTudo(cardId){
   const acc=accBy(cardId); const ids=new Set(_allTxsAcrossControles().filter(t=>t.type!=='transferencia'&&String(t.accId)===String(cardId)).map(t=>String(t.id)));
   if(!ids.size){ toast('Este cartão não tem compras lançadas.','var(--amber)'); return; }
+  if(_ccAvisoBloqueio(_ccBloqueio(_allTxsAcrossControles().filter(t=>ids.has(String(t.id)))))) return;
   _showConfirm(`Excluir as ${ids.size} compras do ${H(acc.name)}?`,
     `Apaga as compras e os créditos de <strong>todas as faturas</strong> deste cartão, para você importar as faturas de novo do zero. Os pagamentos de fatura (no banco) continuam.<br><span style="font-size:12px;color:var(--gray-500)">Esta ação não pode ser desfeita.</span>`,
     ()=>{
@@ -5894,6 +5927,97 @@ function ccExcluirTudo(cardId){
       toast(`${ids.size} compras excluídas do ${acc.name}.`,'#888780'); render();
     },{okLabel:`Excluir ${ids.size}`});
 }
+// Pagamento de fatura (transferência banco → cartão): excluir direto da tela Cartões.
+// Pode estar gravado em outro controle (conta compartilhada), por isso procura em todos.
+function _ccPagEditar(id,e){ if(e) e.stopPropagation(); if(A.txs.some(x=>x.id===id)) editTx(id); else toast('Este pagamento está em outro controle. Abra esse controle para editar, ou use a lixeira para excluir.','var(--amber)',5000); }
+// ── Histórico de pagamentos do cartão ──
+// Pagamentos ativos = transferências banco → cartão (faturaPag). Ao estornar, a transferência sai
+// (a fatura volta a ficar em aberto e o valor volta ao banco) e fica um registro aqui, em A.params._ccPagHist.
+function _ccHistLista(){ const p=A.params&&A.params._ccPagHist; return p&&Array.isArray(p.lista)?p.lista:[]; }
+function _ccHistAdd(reg){ if(!A.params||typeof A.params!=='object') A.params={}; if(!A.params._ccPagHist||!Array.isArray(A.params._ccPagHist.lista)) A.params._ccPagHist={lista:[]}; A.params._ccPagHist.lista.push(reg); }
+function _ccFatNome(mes){ return mes&&/^\d{4}-\d{2}$/.test(mes)?MNLONG[mes.slice(5,7)].toLowerCase()+'/'+mes.slice(0,4):'—'; }
+function _ccPagsDoCartao(cardId){
+  const vistos=new Set();
+  return _allTxsAcrossControles().filter(t=>{ if(t.type!=='transferencia'||String(t.accDest)!==String(cardId)||!t.faturaPag) return false; const k=String(t.id); if(vistos.has(k)) return false; vistos.add(k); return true; });
+}
+function _ccPagEstornar(id,e){
+  if(e) e.stopPropagation();
+  const t=_allTxsAcrossControles().find(x=>String(x.id)===String(id)); if(!t) return;
+  const de=accBy(t.accId).name||'', card=accBy(t.accDest);
+  const pares=_ccPagPar(t);
+  const parTxt=pares.length?`<br><br>A linha ligada no extrato de ${H(de)} também sai: <strong>${H(pares[0].desc)}</strong> (${D(pares[0].date)} · ${R(pares[0].val)}).`:'';
+  _showConfirm('Estornar pagamento da fatura?',
+    `<strong>${H(t.desc)}</strong><br>${D(t.date)} · ${R(t.val)} · de ${H(de)}<br>A fatura de ${_ccFatNome(t.faturaPag)} volta a ficar em aberto, o valor volta para o saldo de ${H(de)} e as compras dessa fatura passam a poder ser excluídas. O estorno fica registrado no histórico de pagamentos.${parTxt}`,
+    ()=>{
+      _ccTiraDeTodos(new Set([String(id),...pares.map(p=>String(p.id))]));
+      _ccHistAdd({id:t.id,cardId:t.accDest,cardNome:card.name||'',mes:t.faturaPag,val:t.val,date:t.date,de,desc:t.desc,estornadoEm:new Date().toISOString(),por:(window._appSession&&(window._appSession.nome||window._appSession.login))||''});
+      toast('Pagamento estornado. A fatura voltou a ficar em aberto.','#888780'); render(); if(typeof scheduleSave==='function') scheduleSave();
+    },{okLabel:'Estornar pagamento',icon:'triangle-alert'});
+}
+function _ccPagAcoes(t){ return `<span class="cc-pag-acoes"><button type="button" class="icon-btn" onclick="_ccPagEditar(${t.id},event)" title="Editar pagamento" aria-label="Editar pagamento ${H(t.desc)}">${_ic('pencil','sm')}</button><button type="button" class="btn-g cc-estornar" onclick="_ccPagEstornar(${t.id},event)" title="Desfaz o pagamento: a fatura volta a ficar em aberto">Estornar</button></span>`; }
+function _ccHistHtml(acc){
+  const ativos=_ccPagsDoCartao(acc.id).map(t=>({t,date:t.date,mes:t.faturaPag,val:t.val,de:accBy(t.accId).name||'',ativo:true}));
+  const est=_ccHistLista().filter(h=>String(h.cardId)===String(acc.id)).map(h=>({...h,ativo:false}));
+  const todos=[...ativos,...est].sort((a,b)=>String(b.date).localeCompare(String(a.date)));   // pela data do pagamento, mais recente primeiro
+  return `<section class="card cc-hist">
+    <div class="ph"><h3>${_ic('calendar-clock','lg')} Histórico de pagamentos</h3><span class="cc-mini">${ativos.length} ativo${ativos.length!==1?'s':''}${est.length?` · ${est.length} estornado${est.length!==1?'s':''}`:''}</span></div>
+    ${todos.length?`<div class="cc-hist-lista">${todos.map(x=>`<div class="cc-hist-row ${x.ativo?'':'estornado'}">
+      <span class="cc-hist-dt">${D(x.date)}</span>
+      <span class="cc-hist-desc"><button type="button" class="link-btn" onclick="A.ccMes='${x.mes}';A.ccSelMode=false;render()">Fatura ${_ccFatNome(x.mes)}</button><small>de ${H(x.de)}${x.ativo?'':` · estornado em ${D(String(x.estornadoEm).slice(0,10))}${x.por?' por '+H(x.por):''}`}</small></span>
+      <span class="cc-st cc-st-${x.ativo?'green':'gray'}">${x.ativo?'Pago':'Estornado'}</span>
+      <span class="cc-hist-val ${x.ativo?'val-income':''}">${R(x.val)}</span>
+      ${x.ativo?_ccPagAcoes(x.t):'<span class="cc-pag-acoes"></span>'}
+    </div>`).join('')}</div>`:`<div class="cc-mini" style="padding:8px 2px">Nenhum pagamento registrado neste cartão.</div>`}
+  </section>`;
+}
+// Compras de fatura que já tem pagamento não podem ser excluídas: primeiro estorna o pagamento.
+function _ccBloqueio(txs){
+  const m=new Map();
+  (txs||[]).forEach(t=>{ if(!t||t.type==='transferencia') return; const acc=accBy(t.accId); if(!isCC(acc)) return;
+    const mes=_txFatura(acc,t), k=acc.id+'|'+mes;
+    if(!m.has(k)){ const f=faturaInfo(acc,mes); m.set(k,{acc,mes,pago:f.pago,n:0}); }
+    m.get(k).n++; });
+  return [...m.values()].filter(x=>x.pago>0.004);
+}
+// ── Par pagamento ↔ linha do extrato ──
+// Em dados antigos o mesmo pagamento ficou duas vezes: a despesa "PAGTO FATURA..." importada do extrato
+// do banco e a transferência do "Pagar fatura". Mesmo banco, mesmo valor, até 10 dias = o mesmo pagamento:
+// excluir/estornar um leva o outro junto.
+function _ccDias(a,b){ return Math.abs((new Date(a+'T12:00')-new Date(b+'T12:00'))/864e5); }
+function _ccTxsUnicas(){ const v=new Set(); return _allTxsAcrossControles().filter(t=>{ const k=String(t.id); if(v.has(k)) return false; v.add(k); return true; }); }
+function _ccPagPar(t){
+  if(!t||!t.date) return [];
+  const ehPag=t.type==='transferencia'&&!!t.faturaPag;
+  const ehLinha=t.type==='despesa'&&!isCC(accBy(t.accId))&&_ehPagFaturaBanco(t.desc);
+  if(!ehPag&&!ehLinha) return [];
+  const c=_ccTxsUnicas().filter(x=>String(x.id)!==String(t.id)&&x.date&&String(x.accId)===String(t.accId)&&Math.abs((+x.val)-(+t.val))<0.01&&_ccDias(x.date,t.date)<=10
+    &&(ehPag?(x.type==='despesa'&&_ehPagFaturaBanco(x.desc)):(x.type==='transferencia'&&!!x.faturaPag)));
+  c.sort((a,b)=>_ccDias(a.date,t.date)-_ccDias(b.date,t.date));
+  return c.slice(0,1);
+}
+// Lançamentos ligados aos selecionados que ainda não estão na seleção
+function _ccParesExtras(sel){
+  const ja=new Set((sel||[]).map(t=>String(t.id))), out=[];
+  (sel||[]).forEach(t=>_ccPagPar(t).forEach(p=>{ const k=String(p.id); if(!ja.has(k)){ ja.add(k); out.push(p); } }));
+  return out;
+}
+function _ccTiraDeTodos(ids){
+  const tira=d=>{ if(d&&Array.isArray(d.txs)) d.txs=d.txs.filter(x=>!ids.has(String(x.id))); };
+  tira(A); if(A.controlesCache) Object.keys(A.controlesCache).forEach(k=>{ if(Number(k)!==A.controleAtivo) tira(A.controlesCache[k]); });
+}
+// Pagamentos apagados pela exclusão em massa do Extrato: registra como estornados
+function _ccHistEstornoLote(pags){
+  const por=(window._appSession&&(window._appSession.nome||window._appSession.login))||'', em=new Date().toISOString();
+  (pags||[]).forEach(t=>_ccHistAdd({id:t.id,cardId:t.accDest,cardNome:accBy(t.accDest).name||'',mes:t.faturaPag,val:t.val,date:t.date,de:accBy(t.accId).name||'',desc:t.desc,estornadoEm:em,por}));
+}
+function _ccAvisoBloqueio(bl){
+  if(!bl.length) return false;
+  const tot=bl.reduce((s,x)=>s+x.n,0);
+  _showConfirm('Fatura paga: estorne o pagamento primeiro',
+    `${tot} compra${tot!==1?'s':''} ${tot!==1?'são':'é'} de fatura que já tem pagamento:<ul class="vinc-lista">${bl.map(x=>`<li>${H(x.acc.name)} · fatura de ${_ccFatNome(x.mes)} (pago ${R(x.pago)}): ${x.n} compra${x.n!==1?'s':''}</li>`).join('')}</ul><span class="vinc-dica">Para excluir, vá em Cartões › Histórico de pagamentos e clique em <strong>Estornar</strong> no pagamento dessa fatura. Nada foi excluído.</span>`,
+    null,{okLabel:'Entendi'});
+  return true;
+}
 function ccExcluirSel(){
   const ids=[...(A.ccMarc||[])]; if(!ids.length) return;
   // Busca nas mesmas compras que a fatura exibe: em cartão compartilhado elas
@@ -5902,6 +6026,7 @@ function ccExcluirSel(){
   const _visiveis=(window._ccItensVisiveis||[]);
   const _vistos=new Set();
   const txs=[..._visiveis,..._allTxsAcrossControles()].filter(t=>{ const k=String(t.id); if(!idsStr.has(k)||_vistos.has(k)) return false; _vistos.add(k); return true; });
+  if(_ccAvisoBloqueio(_ccBloqueio(txs))) return;
   const soma=txs.reduce((s,t)=>s+(t.type==='receita'?-t.val:t.val),0);
   const parc=txs.filter(t=>t.parcGrupo).length;
   const lista=txs.slice(0,6).map(t=>`<li>${D(t.date).slice(0,5)} · ${H(t.desc)} · ${R(t.val)}</li>`).join('')+(txs.length>6?`<li>… e mais ${txs.length-6}</li>`:'');
@@ -5955,7 +6080,7 @@ function _ccCatTabelaHtml(itens,pags){
   const desp=itens.filter(t=>t.type==='despesa'), cred=itens.filter(t=>t.type==='receita');
   const total=desp.reduce((a,t)=>a+t.val,0)-cred.reduce((a,t)=>a+t.val,0);
   const kP='pag|';
-  const pagHtml=pags.length?`<tr class="grp-type-row transferencia"><td colspan="${semQtd?2:3}">Pagamentos</td><td class="grp-type-total">${R(pags.reduce((a,t)=>a+t.val,0))}</td></tr>`+pags.map(t=>`<tr class="grp-tx-row"><td colspan="${semQtd?2:3}"><span class="grp-tx-data">${D(t.date).slice(0,5)}</span> — <span class="grp-tx-desc">${H(t.desc)}</span><span class="grp-tx-extra">de ${H(accBy(t.accId).name||'')}</span></td><td class="grp-soma">${R(t.val)}</td></tr>`).join(''):'';
+  const pagHtml=pags.length?`<tr class="grp-type-row transferencia"><td colspan="${semQtd?2:3}">Pagamentos</td><td class="grp-type-total">${R(pags.reduce((a,t)=>a+t.val,0))}</td></tr>`+pags.map(t=>`<tr class="grp-tx-row"><td colspan="${semQtd?2:3}"><span class="grp-tx-data">${D(t.date).slice(0,5)}</span> — <span class="grp-tx-desc">${H(t.desc)}</span><span class="grp-tx-extra">de ${H(accBy(t.accId).name||'')} · ${D(t.date)}</span>${_ccPagAcoes(t)}</td><td class="grp-soma">${R(t.val)}</td></tr>`).join(''):'';
   return `<div class="cc-grp-wrap"><table class="grp-table cc-grp">
     <thead><tr><th>Categoria</th>${QTD('<th class="grp-qtd">Qtd</th>')}<th>%</th><th>Soma</th></tr></thead>
     <tbody>${secao(desp,'despesa','Compras','d')}${secao(cred,'receita','Créditos e estornos','c')}
@@ -6037,7 +6162,7 @@ function rCartoes(m){
         <span class="cc-item-dt">${D(t.date).slice(0,5)}</span>
         <span class="cc-item-desc"><span>${H(t.desc)}</span><small><span class="orc-dot" style="background:${c.color||'#888'}"></span>${H(c.name)}${t._ctlNome?' · '+H(t._ctlNome):''}${t.origem==='pdf'?' · <span class="cc-tag-pdf">PDF</span>':''}${t.parcPrevista?' · <span class="cc-tag-prev" title="Lançada a partir da parcela anterior; é confirmada quando você importar esta fatura">prevista</span>':''}</small></span>
         <span class="cc-item-val ${t.type==='receita'?'val-income':''}">${t.type==='receita'?'−':''}${R(t.val)}</span></div>`;}).join('')}
-      ${f.pags.map(t=>`<div class="cc-item pag"><span class="cc-item-dt">${D(t.date).slice(0,5)}</span><span class="cc-item-desc"><span>${H(t.desc)}</span><small>de ${H(accBy(t.accId).name||'')}</small></span><span class="cc-item-val val-income">${R(t.val)}</span></div>`).join('')}
+      ${f.pags.map(t=>`<div class="cc-item pag"><span class="cc-item-dt">${D(t.date).slice(0,5)}</span><span class="cc-item-desc"><span>${H(t.desc)}</span><small>de ${H(accBy(t.accId).name||'')} · ${D(t.date)}</small></span>${_ccPagAcoes(t)}<span class="cc-item-val val-income">${R(t.val)}</span></div>`).join('')}
       </div>`:emptyState('credit-card','Nenhuma compra nesta fatura',_ccOk(acc)?`Compras de ${D(_addMes(f.fechamento.slice(0,7),-1)+'-'+_pad2b(_diaEf(_addMes(f.fechamento.slice(0,7),-1),+acc.fechamento))).slice(0,5)} a ${D(f.fechamento).slice(0,5)} entram aqui.`:'',`<button class="btn-g" onclick="novaCompraCartao(${acc.id})">Lançar compra</button>`)}
   </section>
 
@@ -6048,6 +6173,7 @@ function rCartoes(m){
       <span class="cc-prox-bar"><span style="width:${(x.total/maxProx*100).toFixed(1)}%"></span></span>
       <span class="cc-prox-val">${R(x.total)}</span><span class="cc-st cc-st-${c2}">${s2}</span></button>`;}).join('')}</div>
   </section>
+  ${_ccHistHtml(acc)}
   ${A.payFat?_pagarFaturaModal():''}
   ${A.txId!==null?`<div class="tx-modal-overlay" id="txModalOverlay" onmousedown="_overlayMousedown(event)" onclick="_overlayClick(event,closeForm)"><div class="tx-modal-box" id="txForm" onclick="event.stopPropagation()">${fHTML()}</div></div>`:''}`;
 }
@@ -6130,7 +6256,7 @@ function saveTx(){
   if(!_txCtlContas(destId).some(a=>a.id==f.accId)){toast('Escolha uma conta que exista no controle de destino.','var(--expense)');return;}
   if(!String(f.desc||'').trim()) f.desc='Sem descrição';
   const nome=((A.controles.find(c=>c.id===destId)||{}).nome)||'';
-  const limpo=o=>{ const x={...o}; ['ctl','_famSug','_catSug','_catManual','parcelas'].forEach(k=>delete x[k]); x.catId=_ctlCatDestino(d,x.catId,x.type); return x; };
+  const limpo=o=>{ const x={...o}; ['ctl','_famSug','_catSug','_catManual','parcelas'].forEach(k=>delete x[k]); if(x.type!=='transferencia') x.accDest=null; x.catId=_ctlCatDestino(d,x.catId,x.type); return x; };
   const editId=typeof A.txId==='number'?A.txId:null;
   if(editId==null){
     const nParc=parseInt(f.parcelas)||1; const n0=A.nid;
@@ -6165,6 +6291,11 @@ function cBox(){return '';}  // legado — não usado mais
 function askDel(id){
   const t=A.txs.find(x=>x.id===id);
   if(!t) return;
+  // Pagamento de fatura: sai pelo estorno (fica no histórico). Compra de fatura paga: bloqueada.
+  if(t.type==='transferencia'&&t.faturaPag){ _ccPagEstornar(id); return; }
+  // Linha "PAGTO FATURA" do extrato ligada a um pagamento: estorna o pagamento e as duas saem juntas
+  if(t.type==='despesa'){ const _par=_ccPagPar(t); if(_par.length){ _ccPagEstornar(_par[0].id); return; } }
+  if(_ccAvisoBloqueio(_ccBloqueio([t]))) return;
   // Lançamento gerado por conta fixa: a fixa volta a ficar pendente naquele mês
   const fixaOwner=A.fixas.find(f=>f.pagamentos&&Object.values(f.pagamentos).includes(id));
   const fixaMes=fixaOwner?Object.keys(fixaOwner.pagamentos).find(m=>fixaOwner.pagamentos[m]===id):null;
@@ -9362,10 +9493,63 @@ function _csvRefazerConc(){
   s.rows.forEach((r,i)=>{ if(r._conc){ delete r._conc; s.selected.add(i); } const d=dup(r); if(d&&!r._dup){ r._dup=true; s.selected.delete(i); } else if(!d&&r._dup){ delete r._dup; s.selected.add(i); } });
   const conc=_csvConciliar(s.rows,s.accId,dup);
   conc.forEach((c,i)=>{ s.rows[i]._conc=c; s.selected.delete(i); });
+  _csvMarcarPagFat(s.rows, s.accId);
   _renderCsvModal();
 }
 // Lançamento que veio de uma importação de arquivo (fatura/extrato) — não de digitação
 function _txImportado(t){ return !!(t && (t.impArq || t.origem || (t.importHashes && t.importHashes.length) || /Compra original em/.test(t.obs || ''))); }
+// ── Pagamento de fatura no extrato do BANCO ("PAGTO FATURA CARTAO", "PAG CARTAO CREDITO"...) ──
+// No app o pagamento é uma transferência banco → cartão (faturaPag). Se a linha do extrato entrasse
+// como despesa, o saldo do banco cairia duas vezes e o gasto contaria duas vezes (compras + pagamento).
+function _ehPagFaturaBanco(desc){
+  const d = _normTxt(desc);
+  return /\bfatura\b|\bfat\b.*\bcart|\bcart(ao|oes)?\s*(de\s*)?cred|\b(pag\w*|pgto|pagto|deb\w*)\b.*\bcart(ao|oes)\b/.test(d);
+}
+// Cartão e fatura mais prováveis para um pagamento: a fatura com esse valor a pagar; senão a que vence mais perto
+function _sugerirPagFat(r){
+  const cards = _cartoes(); if (!cards.length) return null;
+  const v = Math.abs(r.val), dn = _normTxt(r.desc);
+  let best = null;
+  cards.forEach((acc, ci) => {
+    const nomeBate = _concPalavras(acc.name).some(w => dn.includes(w));
+    const base = _ccOk(acc) ? faturaMesDe(acc, r.date) : r.date.slice(0, 7);
+    for (let k = -2; k <= 1; k++) {
+      const mes = _addMes(base, k), f = faturaInfo(acc, mes);
+      const dias = _ccOk(acc) ? _concDias(f.vencimento, r.date) : (mes === r.date.slice(0, 7) ? 0 : 40);
+      let score = dias + ci * 0.01 - (nomeBate ? 30 : 0);
+      if (f.restante > 0 && Math.abs(f.restante - v) < 0.01) score -= 100;
+      else if (f.total > 0 && Math.abs(f.total - v) < 0.01) score -= 60;
+      if (!best || score < best.score) best = { cardId: acc.id, mes, score };
+    }
+  });
+  return best ? { cardId: best.cardId, mes: best.mes, off: false } : null;
+}
+// Linhas de pagamento de fatura que não ligaram a um pagamento já lançado: viram transferência para o cartão
+function _csvMarcarPagFat(rows, accId){
+  const banco = !isCC(accBy(accId));
+  rows.forEach(r => {
+    if (!banco || r._dup || r._conc || !(r.val < 0) || !_ehPagFaturaBanco(r.desc)) { delete r.pagFat; return; }
+    if (r.pagFat && r.pagFat.manual) return;   // escolha feita na revisão fica
+    r.pagFat = _sugerirPagFat(r) || undefined; if (!r.pagFat) delete r.pagFat;
+  });
+}
+function _csvPagFatSet(i, campo, v){
+  const r = _csvState && _csvState.rows[i]; if (!r || !r.pagFat) return;
+  if (campo === 'card') { if (v === '') r.pagFat.off = true; else { r.pagFat.off = false; r.pagFat.cardId = isNaN(+v) ? v : +v; } }
+  else if (campo === 'mes') r.pagFat.mes = v;
+  else if (campo === 'on') r.pagFat.off = false;
+  r.pagFat.manual = true;
+  _csvRenderMantendo();
+}
+function _csvPagFatHtml(i, r){
+  const p = r.pagFat, mes0 = p.mes;
+  const meses = [-2, -1, 0, 1].map(k => _addMes(mes0, k));
+  return `<div class="csv-pagfat" title="Pagamento da fatura: entra como transferência desta conta para o cartão (não é despesa — as compras já estão no cartão).">
+    <span class="csv-pagfat-tag">${_ic('credit-card','sm')} Pagamento de fatura</span>
+    <select aria-label="Cartão pago" onchange="_csvPagFatSet(${i},'card',this.value)">${_cartoes().map(a => `<option value="${a.id}" ${String(a.id) === String(p.cardId) ? 'selected' : ''}>${H(a.name)}</option>`).join('')}<option value="">Não é fatura (despesa)</option></select>
+    <select aria-label="Fatura paga" onchange="_csvPagFatSet(${i},'mes',this.value)">${meses.map(m => `<option value="${m}" ${m === p.mes ? 'selected' : ''}>${MNLONG[m.slice(5,7)].slice(0,3).toLowerCase()}/${m.slice(2,4)}</option>`).join('')}</select>
+  </div>`;
+}
 function _csvConciliar(rows, accId, jaDup){
   const fixas = _fixaTxMapa(), cands = [];
   // Cartão: cada linha da fatura é uma compra. Só liga a uma compra DIGITADA no app, com o mesmo valor,
@@ -9375,7 +9559,14 @@ function _csvConciliar(rows, accId, jaDup){
   rows.forEach((r, i) => {
     if (jaDup(r)) return;
     const tipo = r.val >= 0 ? 'receita' : 'despesa', v = Math.abs(r.val), pr = _parcDe(r);
+    const pagFat = !cartao && r.val < 0 && _ehPagFaturaBanco(r.desc);
     _allTxsAcrossControles().forEach(t => {   // em todos os controles (conta compartilhada aparece em vários)
+      // pagamento de fatura já registrado pelo "Pagar fatura" (transferência desta conta para o cartão)
+      if (pagFat && t.type === 'transferencia' && t.faturaPag && t.date && String(t.accId) === String(accId) && !t.concBanco) {
+        const dias = _concDias(t.date, r.date), dif = Math.abs(t.val - v);
+        if (dif < 0.005 && dias <= 10) cands.push({ i, t, fx: null, score: dias - 6, dif, longe: dias > 5 });
+        return;
+      }
       if (t.type !== tipo || !t.date || t.accId != accId || t.concBanco) return;   // já ligado a outra linha de extrato
       if (t.ofxId && r.ofxId) return;                                               // dois OFX: o código FITID é quem decide
       const pt = _parcDe(t); if (pr && pt && pr !== pt) return;                     // parcela 2 de 6 não é a parcela 1 de 6
@@ -9898,7 +10089,7 @@ function _renderCsvModal() {
       <td style="padding:8px 14px 8px 10px;min-width:110px;font-size:13px;font-weight:700;text-align:right;white-space:nowrap;color:${r.val>=0?'var(--income)':'var(--expense)'}">${r.val>=0?'+':'−'}${R(Math.abs(r.val))}</td>
       <td style="padding:4px 6px">${_csvFamSelHtml(i, r)}</td>${_ctlCol?`<td style="padding:4px 6px">${_csvCtlSelHtml(i, r)}</td>`:''}
       <td style="padding:4px 6px;text-align:center;overflow:visible;position:relative">
-        <div class="csv-cat-cel">${buildCsvCatPicker(i, catId, type)}${_csvOrigemBadge(r)}<button type="button" class="csv-regra ${r.regraTxt?'on':''}" onclick="_csvCriarRegra(${i})" title="${r.regraTxt?`Categoria pela regra “${H(r.regraTxt)}” — clique para atualizar a regra com a categoria atual`:'Lembrar: sempre usar esta categoria para esta descrição'}" aria-label="Criar regra para ${H(r.desc)}"><svg class="ic sm" aria-hidden="true"><use href="#i-zap"/></svg></button></div>
+        ${r.pagFat && !r.pagFat.off && !isDup && !conc && !s.recat ? _csvPagFatHtml(i, r) : `<div class="csv-cat-cel">${r.pagFat && !isDup && !conc && !s.recat ? `<button type="button" class="csv-regra" onclick="_csvPagFatSet(${i},'on')" title="Lançar como pagamento de fatura (transferência para o cartão)" aria-label="Lançar como pagamento de fatura">${_ic('credit-card','sm')}</button>` : ''}${buildCsvCatPicker(i, catId, type)}${_csvOrigemBadge(r)}<button type="button" class="csv-regra ${r.regraTxt?'on':''}" onclick="_csvCriarRegra(${i})" title="${r.regraTxt?`Categoria pela regra “${H(r.regraTxt)}” — clique para atualizar a regra com a categoria atual`:'Lembrar: sempre usar esta categoria para esta descrição'}" aria-label="Criar regra para ${H(r.desc)}"><svg class="ic sm" aria-hidden="true"><use href="#i-zap"/></svg></button></div>`}
       </td>
     </tr>`;
   }).join('');
@@ -10531,6 +10722,7 @@ function _csvHandleFile(file) {
     // pagamento que já está no app com outra descrição (ex.: conta fixa marcada como paga) → desmarcado
     const conc = _csvConciliar(rows, _csvState.accId, _ehDupL);
     conc.forEach((c, i) => { rows[i]._conc = c; selected.delete(i); });
+    _csvMarcarPagFat(rows, _csvState.accId);
     Object.assign(_csvState, { rows, format, selected, fileName: file.name, step: 'preview', filtro: '', verSel: 'todos', catCont: cont, futuros: res.futuros || 0, semSinal: !!res.semSinal, pdf: null, ofx: res.ofx || null,
       fatCsv: rows.some(r => r.fatCartao) ? { nome: _fatMesDoNome(file.name), alvo: null } : null });
     _renderCsvModal();
@@ -10810,6 +11002,7 @@ function _csvConfirmImport() {
   const _acc = accBy(accId);
   const _alvo = _csvAlvo();
   const _paraOutros = {};
+  let _pagFatN = 0;
   selected.forEach(i => {
     const r = rows[i];
     const type = r.val >= 0 ? 'receita' : 'despesa';
@@ -10833,6 +11026,23 @@ function _csvConfirmImport() {
     const _ctlDest = (_csvCtlAtivo() && r.ctl != null && r.ctl !== A.controleAtivo) ? r.ctl : null;
     const _txDest = _ctlDest != null ? (_outrosControles(), A.controlesCache[_ctlDest]) : null;
     if (_txDest && !Array.isArray(_txDest.txs)) _txDest.txs = [];
+    // Pagamento de fatura: transferência banco → cartão (não é despesa: as compras já estão no cartão)
+    const _pf = r.pagFat && !r.pagFat.off && !isCC(_acc) && r.val < 0 ? r.pagFat : null;
+    const _pfCard = _pf ? accBy(_pf.cardId) : null;
+    if (_pf && _pfCard && isCC(_pfCard)) {
+      const catTr = A.cats.find(c => c.tipo === 'transferencia');
+      const nomeFat = MNLONG[_pf.mes.slice(5,7)].toLowerCase() + '/' + _pf.mes.slice(0,4);
+      (_txDest ? _txDest.txs : A.txs).push({
+        id: A.nid++, type: 'transferencia', desc: `Pagamento fatura ${_pfCard.name} ${nomeFat}`, val: Math.abs(r.val), date: r.date,
+        accId, accDest: _pfCard.id, catId: catTr ? catTr.id : null, faturaPag: _pf.mes, recur: 'none', obs: `No extrato: ${r.desc}`,
+        ...(_csvState.ofx ? { origem: 'ofx' } : {}), ...(r.ofxId ? { ofxId: r.ofxId } : {}),
+        impArq: true, importHashes: [r.date + '|' + r.desc + '|' + r.val], concBanco: { desc: r.desc, date: r.date, val: Math.abs(r.val) },
+        planned: false, done: true, familia,
+      });
+      _pagFatN++;
+      if (_ctlDest != null) _paraOutros[_ctlDest] = (_paraOutros[_ctlDest] || 0) + 1; else count++;
+      return;
+    }
     (_txDest ? _txDest.txs : A.txs).push({
       id: A.nid++,
       type,
@@ -10920,7 +11130,8 @@ function _csvConfirmImport() {
   const _parcMsg = (_parcNovas ? ` 📅 ${_parcNovas} parcela(s) futura(s) lançada(s) nas próximas faturas.` : '') + (_parcConf ? ` ${_parcConf} parcela(s) prevista(s) confirmada(s).` : '') + (_parcRem ? ` ${_parcRem} parcela(s) prevista(s) que não vieram nesta fatura foram retiradas.` : '');
   const _concMsg = _concN ? ` 🔗 ${_concN} já existente(s) ligado(s) ao extrato${_concAj?`, ${_concAj} com valor corrigido`:''}.` : '';
   const _outrosMsg = Object.keys(_paraOutros).map(k => ` ${_paraOutros[k]} para ${_csvCtlNome(+k)}.`).join('');
-  toast(`✅ ${count} lançamento${count!==1?'s':''} importado${count!==1?'s':''}${_outrosMsg?' neste controle,':'!'}${_outrosMsg}${_concMsg}${_fatMsg}${_parcMsg}${_rgMsg}`, 'var(--income)', (_rgMsg||_concMsg||_outrosMsg||_fatMsg||_parcMsg)?6500:4000);
+  const _pfMsg = _pagFatN ? ` 💳 ${_pagFatN} pagamento(s) de fatura lançado(s) como transferência para o cartão.` : '';
+  toast(`✅ ${count} lançamento${count!==1?'s':''} importado${count!==1?'s':''}${_outrosMsg?' neste controle,':'!'}${_outrosMsg}${_concMsg}${_pfMsg}${_fatMsg}${_parcMsg}${_rgMsg}`, 'var(--income)', (_rgMsg||_concMsg||_outrosMsg||_fatMsg||_parcMsg||_pfMsg)?6500:4000);
   if (_outrosMsg) scheduleSave();
 }
 
