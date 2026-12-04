@@ -3272,9 +3272,47 @@ function _txDescInput(el){
   if(id&&id!==A.tf.catId){ A.tf.catId=id; A.tf._catSug=true; _ctpSetTrigger('tf',id);
     const tg=document.getElementById('ctp-sug-tf'); if(tg) tg.style.display=''; }
 }
+// Ao editar, trocar entre receita/despesa e transferência só é barrado quando quebraria uma ligação
+function _txTrocaBloqueio(){
+  if(typeof A.txId!=='number') return null;
+  const o=A.txs.find(t=>t.id===A.txId); if(!o) return null;
+  if(o.faturaPag) return 'Este é um pagamento de fatura de cartão. Para desfazer, use “Estornar pagamento” na tela Cartões.';
+  if(o.type!=='transferencia'&&isCC(accBy(o.accId))) return 'Compra no cartão de crédito não vira transferência. Para guardar dinheiro, lance a transferência a partir da conta do banco.';
+  if(o.parcelas>1) return 'Lançamento parcelado não pode virar transferência.';
+  return null;
+}
+// Sugere a categoria de transferência pela descrição (cofrinho/poupança → Poupança/Reserva; aplicação/CDB → Investimento)
+function _txCatTransfSug(desc){
+  const d=_normTxt(desc||''), trs=A.cats.filter(x=>x.tipo==='transferencia');
+  const por=n=>trs.find(x=>_normTxt(x.name)===n);
+  if(/cofrinho|poupanca|reserva|caixinha|cofre/.test(d)) return por('poupanca/reserva')||null;
+  if(/aplic|cdb|lci|lca|tesouro|invest|rf\b|renda fixa/.test(d)) return por('investimento')||por('poupanca/reserva')||null;
+  return null;
+}
 function _txSetTipo(t){
   const eraT=A.mode==='transferencia', editando=typeof A.txId==='number';
-  if(editando&&((t==='transferencia')!==eraT)) return;
+  if(editando&&((t==='transferencia')!==eraT)){
+    const b=_txTrocaBloqueio(); if(b){ toast(b,'var(--amber)',6000); return; }
+    if(t==='transferencia'){
+      // a conta do lançamento vira a origem (despesa: o dinheiro saiu dela) ou o destino (receita: entrou nela)
+      const conta=A.tf.accId, eraRec=A.tf.type==='receita';
+      const accs=_allAccounts().filter(a=>!isCC(a)&&String(a.id)!==String(conta));
+      const outra=accs.find(a=>/cofrinho|poupan|reserva|invest|caixinha/i.test(_normTxt(a.name)))||accs[0]||null;
+      A.mode='transferencia'; A.tf.type='transferencia';
+      A.tf.accId=eraRec?(outra?outra.id:null):conta;
+      A.tf.accDest=eraRec?conta:(outra?outra.id:null);
+      const c=_txCatTransfSug(A.tf.desc)||A.cats.find(x=>x.tipo==='transferencia'&&!x.parentId);
+      A.tf.catId=c?c.id:null; A.tf._catManual=false; A.tf._catSug=false; A.tf._trocouTipo=true;
+      render(); toast('Confira a conta de origem e a de destino antes de salvar.','var(--transfer)',4500);
+      return;
+    }
+    // transferência → receita/despesa: fica a conta de onde saiu (despesa) ou para onde entrou (receita)
+    const conta=t==='receita'?A.tf.accDest:A.tf.accId;
+    A.mode='lanc'; A.tf.accId=conta; A.tf.accDest=null; A.tf.catId=null; A.tf._trocouTipo=true;
+    A.tf.type=t;
+    const u=_catMaisUsadas(t,1)[0]; const r=A.cats.find(x=>x.tipo===t&&!x.parentId); A.tf.catId=u||(r&&r.id)||null;
+    render(); return;
+  }
   if(t==='transferencia'){
     if(eraT) return;
     A.mode='transferencia'; A.tf.type='transferencia';
@@ -5375,9 +5413,9 @@ function fHTML(){
   const delBtn=editing?`<span style="display:inline-flex;gap:6px;margin-right:auto"><button class="btn-d" style="border:0.5px solid #F09595;padding:5px 10px;border-radius:var(--border-radius-md)" onclick="askDel(A.txId)" title="Excluir"><svg class="ic sm" aria-hidden="true"><use href="#i-trash-2"/></svg> Excluir</button><button class="btn-g" style="padding:5px 10px" onclick="copyTx(A.txId,event)" title="Duplicar"><svg class="ic sm" aria-hidden="true"><use href="#i-copy"/></svg> Duplicar</button></span>`:'';
 
   // Abas de tipo: Receita · Despesa · Transferência (num lugar só)
-  const _travaT=editing; // ao editar, não troca entre transferência e receita/despesa
-  const _tbT=(t,cls,ic,txt)=>{const on=f.type===t, bloq=_travaT&&((t==='transferencia')!==isT);
-    return `<button type="button" class="tb ${on?cls:''}" ${bloq?'disabled title="Para mudar entre transferência e receita/despesa, exclua e lance de novo"':''} onclick="_txSetTipo('${t}')" aria-pressed="${on}"><svg class="ic sm" aria-hidden="true"><use href="#i-${ic}"/></svg> ${txt}</button>`;};
+  const _bloqT=editing?_txTrocaBloqueio():null; // ao editar, só trava se a troca quebrar uma ligação
+  const _tbT=(t,cls,ic,txt)=>{const on=f.type===t, bloq=!!_bloqT&&((t==='transferencia')!==isT);
+    return `<button type="button" class="tb ${on?cls:''}" ${bloq?`disabled title="${H(_bloqT)}"`:''} onclick="_txSetTipo('${t}')" aria-pressed="${on}"><svg class="ic sm" aria-hidden="true"><use href="#i-${ic}"/></svg> ${txt}</button>`;};
   const tipoTabs=`<div class="tbtns tbtns-3" role="group" aria-label="Tipo de lançamento">${_tbT('receita','rec','arrow-up','Receita')}${_tbT('despesa','exp','arrow-down','Despesa')}${_tbT('transferencia','tr-type','arrow-left-right','Transferência')}</div>`;
 
   // Helper: label com botão de ação rápida
@@ -6324,7 +6362,7 @@ function saveTx(){
   if(!_txCtlContas(destId).some(a=>a.id==f.accId)){toast('Escolha uma conta que exista no controle de destino.','var(--expense)');return;}
   if(!String(f.desc||'').trim()) f.desc='Sem descrição';
   const nome=((A.controles.find(c=>c.id===destId)||{}).nome)||'';
-  const limpo=o=>{ const x={...o}; ['ctl','_famSug','_catSug','_catManual','parcelas'].forEach(k=>delete x[k]); if(x.type!=='transferencia') x.accDest=null; x.catId=_ctlCatDestino(d,x.catId,x.type); return x; };
+  const limpo=o=>{ const x={...o}; ['ctl','_famSug','_catSug','_catManual','_trocouTipo','parcelas'].forEach(k=>delete x[k]); if(x.type!=='transferencia') x.accDest=null; x.catId=_ctlCatDestino(d,x.catId,x.type); return x; };
   const editId=typeof A.txId==='number'?A.txId:null;
   if(editId==null){
     const nParc=parseInt(f.parcelas)||1; const n0=A.nid;
@@ -6354,7 +6392,7 @@ function updateTrbox(){
   if(!el)return;
   el.innerHTML=`<div class="trs"><div class="tl">Origem</div><div class="tn">${H(orig.name||'—')}</div><div class="tb2">${R(oB)}→${R(oB-amt)}</div></div><div class="trm"><div class="ti">↔</div><div class="tv">${amt>0?R(amt):'—'}</div></div><div class="trs"><div class="tl">Destino</div><div class="tn">${H(dest.name||'—')}</div><div class="tb2">${R(dB)}→${R(dB+amt)}</div></div>`;
 }
-function _saveTxBase(){const f=A.tf;const isT=A.mode==='transferencia';if(!f.val||parseFloat(f.val)<=0||!f.date){toast('Preencha valor e data.','var(--expense)');return;}if(!f.catId){toast('Selecione uma categoria.','var(--expense)');return;}if(!isT&&!_accExiste(f.accId)){toast('Selecione uma conta.','var(--expense)');return;}if(isT&&(!f.accId||!f.accDest)){toast('Selecione origem e destino.','var(--expense)');return;}if(isT&&f.accId==f.accDest){toast('Selecione contas diferentes.','var(--expense)');return;}if(!f.desc.trim())f.desc=isT?`${accBy(f.accId).name}→${accBy(f.accDest).name}`:'Sem descrição';const obj={...f,type:isT?'transferencia':f.type,val:parseFloat(f.val),planned:false,done:true};const _nParc=parseInt(obj.parcelas)||1;delete obj.parcelas;if(A.txId==='new'&&!isT&&obj.type==='despesa'&&_nParc>1&&isCC(accBy(obj.accId))){_lancarParcelado(obj,_nParc);closeForm();return;}if(A.txId==='new'){const _c=A.cats.find(x=>String(x.id)===String(obj.catId));const _alvo=_c&&[_c,_c.parentId?A.cats.find(x=>String(x.id)===String(_c.parentId)):null].find(x=>x&&parseFloat(x.orcamento)>0);const _antes=_alvo?_gastoCat(_alvo.id,(obj.date||today()).slice(0,7)):0;A.txs.push({id:A.nid++,...obj});_rememberLastTx(obj);setTimeout(()=>_checkOrcamento(obj,_antes),2300);toast(isT?'Transferência registrada!':(A.tab==='lanc'&&_extratoSemCartao()&&isCC(accBy(obj.accId))?`Compra lançada no ${accBy(obj.accId).name}. Ela fica na tela Cartões.`:'Adicionado!'),isT?'var(--transfer)':'var(--income)');}else{const i=A.txs.findIndex(t=>t.id===A.txId);if(i!==-1){const _mud=A.txs[i].date!==obj.date||String(A.txs[i].accId)!==String(obj.accId);A.txs[i]={...A.txs[i],...obj};if(_mud)delete A.txs[i].fatura;}toast('Atualizado!');}closeForm();}
+function _saveTxBase(){const f=A.tf;const isT=A.mode==='transferencia';if(!f.val||parseFloat(f.val)<=0||!f.date){toast('Preencha valor e data.','var(--expense)');return;}if(!f.catId){toast('Selecione uma categoria.','var(--expense)');return;}if(!isT&&!_accExiste(f.accId)){toast('Selecione uma conta.','var(--expense)');return;}if(isT&&(!f.accId||!f.accDest)){toast('Selecione origem e destino.','var(--expense)');return;}if(isT&&f.accId==f.accDest){toast('Selecione contas diferentes.','var(--expense)');return;}if(!f.desc.trim())f.desc=isT?`${accBy(f.accId).name}→${accBy(f.accDest).name}`:'Sem descrição';const obj={...f,type:isT?'transferencia':f.type,val:parseFloat(f.val),planned:false,done:true};const _nParc=parseInt(obj.parcelas)||1;delete obj.parcelas;if(A.txId==='new'&&!isT&&obj.type==='despesa'&&_nParc>1&&isCC(accBy(obj.accId))){_lancarParcelado(obj,_nParc);closeForm();return;}if(A.txId==='new'){const _c=A.cats.find(x=>String(x.id)===String(obj.catId));const _alvo=_c&&[_c,_c.parentId?A.cats.find(x=>String(x.id)===String(_c.parentId)):null].find(x=>x&&parseFloat(x.orcamento)>0);const _antes=_alvo?_gastoCat(_alvo.id,(obj.date||today()).slice(0,7)):0;A.txs.push({id:A.nid++,...obj});_rememberLastTx(obj);setTimeout(()=>_checkOrcamento(obj,_antes),2300);toast(isT?'Transferência registrada!':(A.tab==='lanc'&&_extratoSemCartao()&&isCC(accBy(obj.accId))?`Compra lançada no ${accBy(obj.accId).name}. Ela fica na tela Cartões.`:'Adicionado!'),isT?'var(--transfer)':'var(--income)');}else{const i=A.txs.findIndex(t=>t.id===A.txId);if(i!==-1){const _mud=A.txs[i].date!==obj.date||String(A.txs[i].accId)!==String(obj.accId);const _troca=A.txs[i].type!==obj.type&&(A.txs[i].type==='transferencia'||obj.type==='transferencia');delete obj._trocouTipo;A.txs[i]={...A.txs[i],...obj};if(_mud||_troca)delete A.txs[i].fatura;if(_troca){if(obj.type!=='transferencia')A.txs[i].accDest=null;delete A.txs[i].recon;let reab=0;(A.fixas||[]).forEach(fx=>Object.keys(fx.pagamentos||{}).forEach(m=>{if(fx.pagamentos[m]===A.txId){delete fx.pagamentos[m];reab++;}}));toast(obj.type==='transferencia'?`Virou transferência: ${accBy(obj.accId).name} → ${accBy(obj.accDest).name}.${reab?' A conta fixa ligada voltou a pendente.':''}`:`Virou ${obj.type}.${reab?' A conta fixa ligada voltou a pendente.':''}`,'var(--transfer)',5000);}else toast('Atualizado!');}}closeForm();}
 function cBox(){return '';}  // legado — não usado mais
 function askDel(id){
   const t=A.txs.find(x=>x.id===id);
@@ -9760,6 +9798,51 @@ function _csvDupDe(idx,r,accId){
   const st=idx.get(r.date+'|'+r.desc+'|'+r.val); if(!st) return false;
   return accId==null||accId===''||st.has(String(accId));   // conta ainda não escolhida: qualquer conta
 }
+// ── Onde está o lançamento que já existe (para a linha marcada como duplicata) ──
+// Lista cada lançamento com o controle de onde veio, para mostrar e, se a pessoa quiser, apagar as sobras.
+function _csvTxsComControle(){
+  const out=[], vistos=new Set(), nomeCtl=id=>((A.controles||[]).find(c=>c.id===id)||{}).nome||'';
+  const add=(t,ctl)=>{ const k=String(t.id); if(vistos.has(k)) return; vistos.add(k); out.push({t,ctl,ctlNome:nomeCtl(ctl)}); };
+  (A.txs||[]).forEach(t=>add(t,A.controleAtivo));
+  if(A.controlesCache) Object.keys(A.controlesCache).forEach(k=>{ const id=Number(k); if(id===A.controleAtivo) return; const c=A.controlesCache[k]; if(c&&Array.isArray(c.txs)) c.txs.forEach(t=>add(t,id)); });
+  return out;
+}
+function _csvDupOnde(r,accId,lista){
+  const h=r.date+'|'+r.desc+'|'+r.val;
+  return (lista||_csvTxsComControle()).filter(({t})=>{ const v=t.type==='despesa'?-t.val:t.val;
+    const ok=(t.date+'|'+(t.obs||t.desc||'')+'|'+v)===h||(t.date+'|'+(t.desc||'')+'|'+v)===h||(t.importHashes||[]).includes(h);
+    return ok&&(accId==null||accId===''||String(t.accId)===String(accId)||String(t.accDest)===String(accId)); });
+}
+function _csvOndeTxt(o){
+  const t=o.t, acc=accBy(t.accId);
+  return `${D(t.date)} · ${acc.name||'conta?'}${isCC(acc)?' · fatura '+_ccFatNome(_txFatura(acc,t)):''}${o.ctlNome?' · controle '+o.ctlNome:''}${t.done?'':' · pendente (não aparece na fatura)'}`;
+}
+// Mostra onde estão os lançamentos que já existem e oferece apagar as sobras para importar de novo
+function _csvDupVer(){
+  const s=_csvState; if(!s||!Array.isArray(s.rows)) return;
+  const lista=_csvTxsComControle(), achados=new Map();
+  s.rows.forEach(r=>{ if(!r._dup) return; _csvDupOnde(r,s.accId,lista).forEach(o=>achados.set(String(o.t.id),o)); });
+  const itens=[...achados.values()];
+  if(!itens.length){ toast('Não achei os lançamentos repetidos (podem ter vindo de outra conta).','var(--amber)',5000); return; }
+  const grupos=new Map();
+  itens.forEach(o=>{ const acc=accBy(o.t.accId); const k=`${acc.name||'conta?'}${isCC(acc)?' · fatura '+_ccFatNome(_txFatura(acc,o.t)):' · '+String(o.t.date).slice(0,7)}${o.ctlNome?' · controle '+o.ctlNome:''}${o.t.done?'':' · pendentes'}`;
+    const g=grupos.get(k)||{n:0,tot:0}; g.n++; g.tot+=+o.t.val||0; grupos.set(k,g); });
+  const bl=_ccBloqueio(itens.map(o=>o.t)), pagTrav=_ccPagsTravados(itens.map(o=>o.t));
+  const travado=bl.length||pagTrav.length;
+  _showConfirm(`${itens.length} lançamento${itens.length!==1?'s':''} já ${itens.length!==1?'estão':'está'} no app`,
+    `As linhas marcadas com ⚠️ batem com estes lançamentos (mesma data, descrição e valor):<ul class="vinc-lista">${[...grupos.entries()].map(([k,g])=>`<li>${H(k)}: <strong>${g.n}</strong> · ${R(g.tot)}</li>`).join('')}</ul>`
+    +(travado?`<span class="vinc-dica">Alguns são de fatura que já tem pagamento: para apagar, estorne o pagamento dessa fatura em Cartões primeiro.</span>`
+      :`<span class="vinc-dica">Se eles sobraram de uma importação anterior, apague-os aqui: as linhas do arquivo ficam livres para importar de novo. Esta ação não pode ser desfeita.</span>`),
+    travado?null:()=>{
+      const ids=new Set(itens.map(o=>String(o.t.id)));
+      _ccTiraDeTodos(ids);
+      (A.fixas||[]).forEach(f=>Object.keys(f.pagamentos||{}).forEach(m=>{ if(ids.has(String(f.pagamentos[m]))) delete f.pagamentos[m]; }));
+      if(typeof scheduleSave==='function') scheduleSave();
+      toast(`${ids.size} lançamento${ids.size!==1?'s':''} antigo${ids.size!==1?'s':''} apagado${ids.size!==1?'s':''}. Agora dá para importar.`,'var(--income)',4500);
+      _csvRefazerConc();
+    },
+    travado?{okLabel:'Entendi',icon:'triangle-alert'}:{okLabel:`Apagar os ${itens.length} antigos`,icon:'trash-2'});
+}
 // Conta trocada na revisão: refaz as duplicatas e a busca de lançamentos que já existem com outra descrição
 function _csvRefazerConc(){
   const s=_csvState; if(!s||!Array.isArray(s.rows)||s.recat||s.step!=='preview') return;
@@ -10303,6 +10386,7 @@ function _renderCsvModal() {
   const _dupIdx = s.recat ? new Map() : _csvDupIdx();
   const _ofxIds = s.recat ? new Set() : new Set(_txsDupR.map(t => t.ofxId).filter(Boolean));
   const _ehDup = r => _csvDupDe(_dupIdx, r, accId) || !!(r.ofxId && _ofxIds.has(r.ofxId));
+  const _dupLista = s.recat ? [] : _csvTxsComControle();
 
   const allCount = rows.length;
   const dupCount = rows.filter(_ehDup).length;
@@ -10356,7 +10440,7 @@ function _renderCsvModal() {
     return `<tr style="${rowBg};transition:background .1s" class="csv-row" data-idx="${i}">
       <td style="padding:8px 6px;text-align:center;width:36px">
         ${isDup
-          ? `<span title="Possível duplicata" style="font-size:14px">⚠️</span>`
+          ? `<span title="${H('Já está no app: '+(_csvDupOnde(r, accId, _dupLista).map(_csvOndeTxt).join(' | ')||'outra conta'))}" style="font-size:14px;cursor:help">⚠️</span>`
           : `<input type="checkbox" ${isSel?'checked':''} onchange="_csvToggle(${i})" style="width:16px;height:16px;cursor:pointer">`
         }
       </td>
@@ -10382,7 +10466,18 @@ function _renderCsvModal() {
       <button onclick="closeCsvImport()" aria-label="Fechar" style="background:none;border:none;font-size:20px;cursor:pointer;color:${textSec};padding:0;line-height:1;flex-shrink:0">✕</button>
     </div>
 
-    ${s.pdf?(()=>{
+    ${s.pdf&&s.pdf.extrato?(()=>{
+      const sel=rows.filter((r,i)=>selected.has(i));
+      const ent=sel.filter(r=>r.val>0).reduce((t,r)=>t+r.val,0), sai=sel.filter(r=>r.val<0).reduce((t,r)=>t-r.val,0);
+      const datas=rows.map(r=>r.date).sort();
+      return `<div class="ia-resumo">
+        <div><span>Documento</span><strong>Extrato de conta</strong></div>
+        <div><span>Período lido</span><strong>${datas.length?D(datas[0])+' a '+D(datas[datas.length-1]):'—'}</strong></div>
+        <div><span>Entradas marcadas</span><strong class="val-income">${R(ent)}</strong></div>
+        <div><span>Saídas marcadas</span><strong class="val-expense">${R(sai)}</strong></div>
+      </div>
+      <div class="ia-nota">${s.accMotivo?`<strong>Conta de destino: ${H(accBy(s.accId).name)}</strong> (escolhida pelo ${s.accMotivo}) — confira acima. `:''}Valores com o sinal do banco: negativo é despesa, positivo é receita.${s.pdf.ignorados?` ${s.pdf.ignorados} linha(s) de saldo foram ignoradas.`:''}${isCC(accBy(accId))?' <strong>Atenção:</strong> a conta escolhida é um cartão — para extrato, escolha a conta do banco.':''}</div>`;
+    })():s.pdf?(()=>{
       // soma das linhas marcadas + as que ficaram de fora por já estarem no app (essas também são da fatura)
       const jaNoApp=rows.filter((r,i)=>!selected.has(i)&&(r._conc||_ehDup(r))).length;
       const soma=rows.reduce((t,r,i)=>selected.has(i)||r._conc||_ehDup(r)?t-r.val:t,0);
@@ -10424,6 +10519,7 @@ function _renderCsvModal() {
       ${dupCount>0?`<div style="background:var(--warn-bg);border:1px solid var(--warn-line);border-radius:10px;padding:8px 14px;font-size:12px">
         <span style="color:var(--amber)">⚠️ Possíveis duplicatas</span><br>
         <strong style="font-size:16px;color:var(--amber)">${dupCount}</strong>
+        ${s.recat?'':`<button type="button" class="link-btn" style="margin-left:8px;font-size:12px" onclick="_csvDupVer()">Ver onde estão</button>`}
       </div>`:''}
       <div style="background:var(--ok-bg);border:1px solid var(--green-mid);border-radius:10px;padding:8px 14px;font-size:12px">
         <span style="color:var(--income)">Selecionados</span><br>
@@ -10617,8 +10713,17 @@ const _RE_VALOR=/(?:^|\s)(-|−|\+)?\s*(?:R\$\s*)?(-|−)?\s*(\d{1,3}(?:\.\d{3})
 const _RE_IGNORAR=/\b(pagamento|pgto|pagto|pag\.?\s*fatura|saldo\s+anterior|saldo\s+em\s+aberto|total|subtotal|limite|fatura\s+anterior|cr[eé]dito\s+de\s+pagamento|valor\s+m[ií]nimo|resumo)\b/i;
 function _numBR(s){return parseFloat(String(s).replace(/\./g,'').replace(',','.'));}
 // Analisa as linhas e devolve {vencimento, total, itens:[{date,desc,val,parcela,parcelas}], ignorados}
+// Extrato de conta corrente em PDF (Itaú, Bradesco, BB...): o sinal do valor é o do banco
+// (negativo = saída). Na fatura de cartão é o contrário (positivo = compra).
+function _pdfEhExtrato(texto){
+  const ehFatura=/total\s+(?:a\s+pagar|desta\s+fatura|da\s+fatura)|vencimento\s+da\s+fatura|pagamento\s+m[ií]nimo|valor\s+m[ií]nimo/i.test(texto);
+  const ehExtrato=/extrato\s+(?:de\s+)?(?:conta|c\/c)|conta\s+corrente|saldo\s*\(r\$\)|saldo\s+do\s+dia|saldo\s+anterior/i.test(texto);
+  return ehExtrato&&!ehFatura;
+}
+const _RE_IGNORAR_EXTRATO=/\b(saldo|sdo\s+cta|s\s*a\s*l\s*d\s*o\s+do\s+dia)\b/i;
 function analisarFaturaTexto(linhas,anoPadrao){
   const texto=linhas.join('\n');
+  if(_pdfEhExtrato(texto)) return analisarExtratoTexto(linhas,anoPadrao);
   let venc=null;
   const mv=texto.match(/vencimento[^\d\n]{0,30}(\d{1,2})\s*(?:[\/.\-]|de\s+)?\s*(\d{1,2}|[A-Za-zç]{3,9})\s*(?:[\/.\-]|de\s+)?\s*(\d{4})?/i);
   if(mv){
@@ -10672,15 +10777,54 @@ function analisarFaturaTexto(linhas,anoPadrao){
   });
   return {vencimento:venc,total,itens,ignorados};
 }
+// Extrato bancário em PDF: valor com o sinal do banco, "pagamento de boleto/PIX" é despesa (não é ignorado),
+// linhas de saldo saem e a 2ª linha da descrição ("JESUS SILVA") é juntada à linha de cima.
+function analisarExtratoTexto(linhas,anoPadrao){
+  const itens=[]; let ignorados=0, ultimo=null;
+  linhas.forEach(l=>{
+    const md=l.match(_RE_DATA);
+    if(!md){
+      // continuação da descrição: só texto curto em maiúsculas logo abaixo de um lançamento
+      const c=l.trim();
+      if(ultimo&&c.length<=45&&!_RE_VALOR.test(c)&&/^[A-ZÀ-Ú0-9][A-ZÀ-Ú0-9 .&'\-\/]*$/.test(c)&&/[A-ZÀ-Ú]/.test(c)){
+        if(c==='CODE'&&/\bQR\b(?!\s+CODE)/.test(ultimo.desc)) ultimo.desc=ultimo.desc.replace(/\bQR\b(?!\s+CODE)/,'QR CODE');
+        else if(c!=='MAIS') ultimo.desc+=' '+c;
+      } else ultimo=null;
+      return;
+    }
+    ultimo=null;
+    const resto=l.slice(md[0].length).trim();
+    let mval=resto.match(_RE_VALOR); if(!mval) return;
+    // coluna de saldo na mesma linha ("... -100,00 1.234,56"): o valor é o penúltimo número
+    const antes=resto.slice(0,mval.index); const m2=antes.match(_RE_VALOR);
+    if(m2){ mval=m2; }
+    let desc=resto.slice(0,mval.index).trim().replace(/\s*R\$\s*$/,'').trim();
+    if(!desc||desc.length<2) return;                         // linha só com o saldo do dia
+    if(_RE_IGNORAR_EXTRATO.test(desc)){ ignorados++; return; }
+    let dia,mes,ano;
+    if(md[1]){dia=+md[1];mes=+md[2];ano=md[3]?(md[3].length===2?2000+ +md[3]:+md[3]):null;}
+    else{dia=+md[4];mes=_MESES[md[5].slice(0,3).toUpperCase()];ano=md[6]?+md[6]:null;}
+    if(!(mes>=1&&mes<=12&&dia>=1&&dia<=31)) return;
+    if(!ano) ano=anoPadrao||new Date().getFullYear();
+    const neg=!!(mval[1]==='-'||mval[1]==='−'||mval[2]||mval[4]==='-'||mval[4]==='−'||(mval[4]||'').toUpperCase()==='D');
+    const v=_numBR(mval[3]);
+    if(!(v>0)) return;
+    const it={date:ano+'-'+String(mes).padStart(2,'0')+'-'+String(dia).padStart(2,'0'),desc:desc.replace(/\s+/g,' '),val:neg?-v:v,parcela:null,parcelas:null};
+    itens.push(it); ultimo=it; it.descBase=it.desc;
+  });
+  itens.forEach(it=>{ delete it.descBase; it.desc=it.desc.replace(/\s+/g,' ').trim(); });
+  return {vencimento:null,total:null,itens,ignorados,extrato:true};
+}
 
 // ── Leitura com Claude (API da Anthropic, chave do usuário) ──
 function _b64DeBuffer(buf){let b='';const u=new Uint8Array(buf);for(let i=0;i<u.length;i+=0x8000)b+=String.fromCharCode.apply(null,u.subarray(i,i+0x8000));return btoa(b);}
 async function analisarFaturaClaude(buf){
   const cfg=iaCfg(); if(!cfg.chave) throw new Error('Informe sua chave da API do Claude em Configurações → Armazenamento.');
-  const cats=A.cats.filter(c=>c.tipo==='despesa').map(c=>c.name);
-  const instr=`Você recebe a fatura de um cartão de crédito brasileiro. Extraia TODOS os lançamentos da fatura e responda SOMENTE com JSON válido, sem texto antes ou depois, no formato:
-{"vencimento":"AAAA-MM-DD","total":0.00,"lancamentos":[{"data":"AAAA-MM-DD","descricao":"texto","valor":0.00,"parcela":null,"parcelas":null,"tipo":"compra","categoria":"nome"}]}
-Regras: "valor" positivo para compras, tarifas, juros e IOF; negativo para estornos e créditos. "tipo" é "compra", "credito", "pagamento" ou "tarifa". Pagamentos da fatura anterior devem vir com tipo "pagamento". Se for compra parcelada, preencha "parcela" (número desta parcela) e "parcelas" (total). Use o ano correto de cada compra (compras de meses anteriores ao vencimento podem ser do ano anterior). "categoria" deve ser exatamente um destes nomes: ${cats.join(', ')}.`;
+  const cats=A.cats.map(c=>c.name);
+  const instr=`Você recebe um PDF financeiro brasileiro: a fatura de um cartão de crédito OU o extrato de uma conta corrente. Extraia TODOS os lançamentos e responda SOMENTE com JSON válido, sem texto antes ou depois, no formato:
+{"documento":"fatura","vencimento":"AAAA-MM-DD","total":0.00,"lancamentos":[{"data":"AAAA-MM-DD","descricao":"texto","valor":0.00,"parcela":null,"parcelas":null,"tipo":"compra","categoria":"nome"}]}
+Se for EXTRATO de conta corrente: "documento":"extrato", "vencimento" e "total" null, "valor" com o sinal do extrato (negativo para saídas: PIX enviado, boleto, saque, tarifa; positivo para entradas: PIX recebido, TED recebida, rendimentos), ignore as linhas de saldo e use "tipo" "compra" para saídas e "credito" para entradas (nunca "pagamento"); a "categoria" pode ser qualquer nome de categoria, de despesa ou de receita.
+Se for FATURA de cartão: "documento":"fatura" e as regras a seguir. Regras: "valor" positivo para compras, tarifas, juros e IOF; negativo para estornos e créditos. "tipo" é "compra", "credito", "pagamento" ou "tarifa". Pagamentos da fatura anterior devem vir com tipo "pagamento". Se for compra parcelada, preencha "parcela" (número desta parcela) e "parcelas" (total). Use o ano correto de cada compra (compras de meses anteriores ao vencimento podem ser do ano anterior). "categoria" deve ser exatamente um destes nomes: ${cats.join(', ')}.`;
   const resp=await fetch('https://api.anthropic.com/v1/messages',{method:'POST',headers:{'content-type':'application/json','x-api-key':cfg.chave,'anthropic-version':'2023-06-01','anthropic-dangerous-direct-browser-access':'true'},
     body:JSON.stringify({model:cfg.modelo,max_tokens:8000,messages:[{role:'user',content:[{type:'document',source:{type:'base64',media_type:'application/pdf',data:_b64DeBuffer(buf)}},{type:'text',text:instr}]}]})});
   if(!resp.ok){let m='';try{const j=await resp.json();m=j.error&&j.error.message||'';}catch(e){} throw new Error(resp.status===401?'Chave da API inválida.':('A API do Claude respondeu com erro '+resp.status+(m?': '+m:'')));}
@@ -10688,12 +10832,14 @@ Regras: "valor" positivo para compras, tarifas, juros e IOF; negativo para estor
   const txt=(j.content||[]).filter(c=>c.type==='text').map(c=>c.text).join('').trim().replace(/^```(?:json)?\s*|\s*```$/g,'');
   let d; try{d=JSON.parse(txt.slice(txt.indexOf('{'),txt.lastIndexOf('}')+1));}catch(e){throw new Error('A resposta do Claude não veio em um formato que o app entende.');}
   let ignorados=0;
-  const itens=(d.lancamentos||[]).filter(l=>{ if(l.tipo==='pagamento'){ignorados++;return false;} return l&&l.data&&+l.valor; }).map(l=>{
+  const ext=String(d.documento||'').toLowerCase()==='extrato';
+  const itens=(d.lancamentos||[]).filter(l=>{ if(!ext&&l.tipo==='pagamento'){ignorados++;return false;} return l&&l.data&&+l.valor; }).map(l=>{
     let desc=String(l.descricao||'').trim(); if(l.parcela&&l.parcelas) desc+=` (${l.parcela}/${l.parcelas})`;
-    const cat=A.cats.find(c=>c.tipo==='despesa'&&c.name.toLowerCase()===String(l.categoria||'').toLowerCase());
-    return {date:String(l.data).slice(0,10),desc,val:-(+l.valor),parcela:l.parcela||null,parcelas:l.parcelas||null,catIA:cat?cat.id:null};
+    const val=ext?+l.valor:-(+l.valor), tipo=val<0?'despesa':'receita';
+    const cat=A.cats.find(c=>c.tipo===tipo&&c.name.toLowerCase()===String(l.categoria||'').toLowerCase());
+    return {date:String(l.data).slice(0,10),desc,val,parcela:ext?null:(l.parcela||null),parcelas:ext?null:(l.parcelas||null),catIA:cat?cat.id:null};
   });
-  return {vencimento:d.vencimento||null,total:d.total!=null?+d.total:null,itens,ignorados};
+  return {vencimento:ext?null:(d.vencimento||null),total:ext?null:(d.total!=null?+d.total:null),itens,ignorados,extrato:ext};
 }
 
 // Categoria "aprendida": usa a mesma categoria do último lançamento parecido (mesmo tipo)
@@ -10737,7 +10883,7 @@ async function _pdfHandleFile(file){
       try{ res=await analisarFaturaClaude(buf.slice(0)); }
       catch(e){ toast(e.message+' Usando a leitura no aparelho.','var(--amber)',6000); motor='local'; }
     }
-    if(!res){ const linhas=await _pdfLinhas(buf); res=analisarFaturaTexto(linhas,new Date().getFullYear()); res.semTexto=linhas.length===0; }
+    if(!res){ const linhas=await _pdfLinhas(buf); res=analisarFaturaTexto(linhas,new Date().getFullYear()); res.semTexto=linhas.length===0; res.textoPdf=linhas.join(' '); }
   }catch(e){
     _csvState.step='upload'; _renderCsvModal(); toast('Não consegui ler o PDF: '+e.message,'var(--expense)',6000); return;
   }
@@ -10749,14 +10895,24 @@ async function _pdfHandleFile(file){
   const selected=new Set();
   const _cont=_aplicarAutoCat(res.itens);
   res.itens.forEach((r,i)=>{ _csvFamInicial(r); selected.add(i); });   // duplicatas: conferidas abaixo, já com o cartão de destino
+  if(res.extrato){
+    // extrato de conta: destino é uma conta (não cartão). Se a atual for cartão, procura a do banco pelo nome.
+    if(!_csvState.accEscolhida&&isCC(accBy(_csvState.accId))){
+      const bancos=['itau','bradesco','santander','caixa','nubank','inter','c6','sicoob','sicredi','banco do brasil','xp','btg','original','neon','pagbank','mercado pago','nomad'];
+      const txt=' '+_normTxt((res.textoPdf||'')+' '+file.name)+' ';
+      const contas=_allAccounts().filter(a=>!isCC(a));
+      const ac=contas.find(a=>bancos.some(b=>_normTxt(a.name).includes(b)&&txt.includes(b)))||contas[0];
+      if(ac){ _csvState.accId=ac.id; _csvState.accMotivo='tipo de documento (extrato de conta)'; }
+    }
+  }
   // fatura de destino: a do vencimento lido no PDF
-  if(!_csvState.accEscolhida&&!isCC(accBy(_csvState.accId))||(!_csvState.accEscolhida&&_cartaoSugerido(file.name)?.motivo==='nome do arquivo')){
+  else if(!_csvState.accEscolhida&&!isCC(accBy(_csvState.accId))||(!_csvState.accEscolhida&&_cartaoSugerido(file.name)?.motivo==='nome do arquivo')){
     const sug=_cartaoSugerido(file.name);
     if(sug&&sug.acc.id!==_csvState.accId){ _csvState.accId=sug.acc.id; _csvState.accMotivo=sug.motivo; }
   }
   const acc=accBy(_csvState.accId);
-  Object.assign(_csvState,{rows:res.itens,selected,step:'preview',filtro:'',verSel:'todos',format:motor==='claude'?'Fatura PDF · lida pelo Claude':'Fatura PDF · leitura no aparelho',
-    catCont:_cont, futuros:0, semSinal:false, pdf:{vencimento:res.vencimento,total:res.total,ignorados:res.ignorados,faturaAlvo:res.vencimento?res.vencimento.slice(0,7):(isCC(acc)?faturaMesDe(acc,today()):null)}});
+  Object.assign(_csvState,{rows:res.itens,selected,step:'preview',filtro:'',verSel:'todos',format:(res.extrato?'Extrato PDF':'Fatura PDF')+(motor==='claude'?' · lido pelo Claude':' · leitura no aparelho'),
+    catCont:_cont, futuros:0, semSinal:false, pdf:{extrato:!!res.extrato,vencimento:res.vencimento,total:res.total,ignorados:res.ignorados,faturaAlvo:res.extrato?null:(res.vencimento?res.vencimento.slice(0,7):(isCC(acc)?faturaMesDe(acc,today()):null))}});
   _csvRefazerConc();
   _renderCsvModal();
 }
@@ -13035,7 +13191,8 @@ async function appLoginGoogle(hint) {
       _loginErr(/popup-closed|cancelled-popup/.test(c) ? 'A janela do Google foi fechada antes de terminar.'
         : /popup-blocked/.test(c) ? 'O navegador bloqueou a janela do Google. Libere pop-ups para este site e tente de novo.'
         : /unauthorized-domain/.test(c) ? 'Este endereço ainda não está autorizado no Firebase (Authentication › Configurações › Domínios autorizados).'
-        : /operation-not-allowed/.test(c) ? 'O login com Google ainda não foi ativado no Firebase (Authentication › Método de login › Google).'
+        : /admin-restricted-operation/.test(c) ? 'O Firebase não deixou criar a conta Google: a criação de contas novas está desligada (Authentication › Configurações › Ações do usuário › Ativar criação).'
+        : /operation-not-allowed/.test(c) ?'O login com Google ainda não foi ativado no Firebase (Authentication › Método de login › Google).'
         : /account-exists-with-different-credential/.test(c) ? 'Já existe uma conta com este e-mail usando senha. Entre com e-mail e senha.'
         : _fbErroDeRede(e) ? 'Sem conexão com a internet.'
         : 'Não foi possível entrar com Google (' + (c || e.message || e) + ').');
